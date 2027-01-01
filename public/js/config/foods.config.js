@@ -6,4 +6,4 @@ export const FOODS = [
 
 export const DEFAULT_NICKNAME = '路過的鼠兔飼養員';
 export const MAX_NICKNAME_LENGTH = 20;
-export const MAX_MESSAGE_LENGTH = 100;
+export const MAX_MESSAGE_LENGTH = 20;

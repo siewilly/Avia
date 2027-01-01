@@ -1,38 +1,410 @@
+body.avia-body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 8%, #ffe3ef 0%, rgba(255, 227, 239, 0) 42%),
+    radial-gradient(circle at 88% 12%, #fff0dc 0%, rgba(255, 240, 220, 0) 38%),
+    linear-gradient(160deg, #fff7fb 0%, #f9f3f6 55%, #fff9f5 100%);
+  color: var(--ink);
+}
+
+/* Sticky Frosted Topbar */
+.avia-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: calc(12px + env(safe-area-inset-top)) 18px 12px;
+  background: rgba(255, 250, 252, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(241, 220, 228, 0.9);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.avia-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avia-mini-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #ffe9f2;
+  border: 2px solid #f4bdd2;
+  box-shadow: 0 3px 10px rgba(214, 112, 152, 0.2);
+}
+
+.avia-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avia-refresh-btn {
+  padding: 7px 12px;
+  font-size: 13px;
+  border-radius: 99px;
+  border: 1px solid #ecdce3;
+  background: #fff;
+  color: #7c4c60;
+  box-shadow: 0 2px 8px rgba(139, 101, 114, 0.08);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.avia-refresh-btn:hover {
+  background: #fff0f6;
+}
+
+.avia-refresh-btn:active {
+  transform: scale(0.96);
+}
+
+/* Main Container */
 .avia-page {
-  max-width: 520px;
-  margin: 22px auto 40px;
+  max-width: 980px;
+  margin: 22px auto calc(48px + env(safe-area-inset-bottom));
   padding: 0 16px;
+}
+
+/* Login Card */
+.avia-login-card {
+  max-width: 440px;
+  margin: 28px auto;
+  text-align: center;
+  padding: 32px 26px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 18px 42px rgba(176, 95, 130, 0.12);
+}
+
+.avia-login-avatar {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff0f6;
+  border: 3px solid #f4bdd2;
+  box-shadow: 0 8px 20px rgba(226, 120, 164, 0.25);
+  margin-bottom: 12px;
+}
+
+.avia-login-card h2 {
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+
+.avia-login-sub {
+  line-height: 1.6;
+  margin: 0 0 18px;
+}
+
+.avia-form-group {
+  text-align: left;
+  margin-bottom: 4px;
+}
+
+.avia-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7e5265;
+  margin-bottom: 2px;
+}
+
+/* Main Area */
+.avia-main-area {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
+}
+
+/* Hero Status Banner */
+.avia-hero {
+  border-radius: 26px;
+  padding: 20px 22px;
+  background: linear-gradient(135deg, #f39ebd 0%, #ea84aa 55%, #e5a3b8 100%);
+  color: #fff;
+  box-shadow: 0 14px 32px rgba(214, 102, 146, 0.26);
+}
+
+.avia-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.avia-hero-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avia-hero-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.9);
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 14px rgba(124, 42, 76, 0.2);
+}
+
+.avia-hero-pill {
+  background: rgba(255, 255, 255, 0.94);
+  color: #a63f6b;
+  font-size: 13px;
+  padding: 5px 12px;
+}
+
+.avia-hero-sub {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.avia-logout-btn {
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border-radius: 99px;
+  padding: 7px 15px;
+  font-size: 13px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+  transition: background 0.15s ease;
+}
+
+.avia-logout-btn:hover {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.avia-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.avia-stat-chip {
+  padding: 11px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.avia-stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.avia-stat-value {
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+/* Segmented Tabs */
+.avia-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 18px rgba(155, 92, 118, 0.07);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.avia-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.avia-tab-btn {
+  flex: 1 0 auto;
+  border: 0;
+  border-radius: 13px;
+  padding: 10px 14px;
+  background: transparent;
+  color: #7f5d6b;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.avia-tab-btn:hover {
+  background: #fff1f6;
+  color: #a94772;
+}
+
+.avia-tab-btn.active {
+  background: linear-gradient(135deg, #f095b6, #e278a1);
+  color: #fff;
+  box-shadow: 0 5px 14px rgba(226, 120, 161, 0.34);
+}
+
+.avia-tab-pane {
+  display: none;
+  animation: aviaFadeIn 0.2s ease;
+}
+
+.avia-tab-pane.active {
+  display: block;
+}
+
+@keyframes aviaFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.avia-two-col {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+/* Cards */
+.avia-card {
+  padding: 20px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #f0dbe4;
+  box-shadow: 0 10px 30px rgba(176, 95, 130, 0.08);
+}
+
+.avia-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .avia-card h2 {
   font-size: 17px;
-  margin: 0 0 10px;
+  margin: 0;
+  color: #5b3b49;
 }
 
+.avia-badge-soft {
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #fff0f6;
+  border: 1px solid #f4cadb;
+  color: #b5547c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.avia-card-desc {
+  margin: 0 0 10px;
+  line-height: 1.55;
+}
+
+/* Inputs & Buttons */
+.avia-textarea {
+  resize: vertical;
+  min-height: 82px;
+  line-height: 1.5;
+}
+
+.avia-primary-btn {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 15px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f29ab9, #e1729d);
+  box-shadow: 0 6px 16px rgba(225, 114, 157, 0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.avia-primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(225, 114, 157, 0.36);
+}
+
+.avia-primary-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.avia-ghost-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #faf3f6;
+  border: 1px solid #ecd8e1;
+  color: #7c5666;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.15s ease;
+}
+
+.avia-ghost-btn:hover:not(:disabled) {
+  background: #f5e6ed;
+}
+
+.avia-compact-btn {
+  padding: 10px 14px;
+  font-size: 13px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.avia-flex-btn {
+  flex: 1 1 130px;
+}
+
+/* Quick Chips */
 .avia-chip-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
   margin-bottom: 10px;
 }
 
 button.avia-chip {
-  padding: 6px 11px;
+  padding: 6px 12px;
   border-radius: 99px;
-  background: #fff0f5;
+  background: #fff2f7;
   border: 1px solid #f2c6d7;
-  color: #8f4d66;
+  color: #934565;
   font-size: 12px;
   font-weight: 700;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+button.avia-chip:hover {
+  background: #ffe2ee;
 }
 
 button.avia-chip:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
+/* Meal Buttons */
 .avia-meal-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -41,69 +413,364 @@ button.avia-chip:active {
 
 .avia-meal-btn {
   width: 100%;
-  padding: 15px 16px;
-  font-size: 16px;
-  border-radius: 16px;
+  padding: 14px 12px;
+  font-size: 15px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #f29ab9, #e1729d);
+  box-shadow: 0 5px 14px rgba(225, 114, 157, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.avia-meal-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 18px rgba(225, 114, 157, 0.34);
 }
 
 .avia-meal-btn.confirmed {
-  background: var(--confirmed-bg);
+  background: linear-gradient(135deg, #e7f9ee, #d6f3e2);
   color: var(--confirmed-ink);
-  border: 1px solid #b7e4c7;
+  border: 1.5px solid #9ad9b6;
+  box-shadow: none;
 }
 
-.avia-pref-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px dashed var(--line);
-}
-
-.avia-pref-row:last-child {
-  border-bottom: 0;
-}
-
-.avia-select {
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1px solid #eadde3;
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
+/* Push Status & Tip */
+.avia-push-status-box {
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: #fff6fa;
+  border: 1px solid #f2dce5;
+  color: #7c495f;
   font-size: 13px;
-}
-
-.avia-tip {
-  margin-top: 8px;
-  padding: 9px 11px;
-  border-radius: 12px;
-  background: #fff7fa;
-  border: 1px dashed #ecc4d3;
-  font-size: 12px;
-  line-height: 1.55;
-  color: #805b6a;
-}
-
-.avia-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.avia-switch input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--pink-strong);
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .avia-feedback-btn-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
+}
+
+.avia-tip {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: #fff8f2;
+  border: 1px dashed #ecc9b2;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #84604a;
+}
+
+/* Preferences & iOS Toggle Pills */
+.avia-pref-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.avia-pref-row:last-of-type {
+  border-bottom: 0;
+}
+
+.avia-pref-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #5b3b49;
+  margin-bottom: 2px;
+}
+
+.avia-select {
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1.5px solid #e9d7df;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.avia-toggle-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.avia-toggle-pill input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.avia-toggle-track {
+  position: relative;
+  width: 44px;
+  height: 25px;
+  border-radius: 99px;
+  background: #e1d4da;
+  transition: background 0.2s ease;
+}
+
+.avia-toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16);
+  transition: transform 0.2s ease;
+}
+
+.avia-toggle-pill input:checked + .avia-toggle-track {
+  background: linear-gradient(135deg, #f29ab9, #e1729d);
+}
+
+.avia-toggle-pill input:checked + .avia-toggle-track::after {
+  transform: translateX(19px);
+}
+
+.avia-toggle-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: #7c5666;
+  min-width: 36px;
+}
+
+/* Leaderboard & All Users Affection */
+.avia-rank-list,
+.avia-affection-list,
+.avia-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.avia-affection-list,
+.avia-feed-list {
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.avia-affection-list::-webkit-scrollbar,
+.avia-feed-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.avia-affection-list::-webkit-scrollbar-thumb,
+.avia-feed-list::-webkit-scrollbar-thumb {
+  background: #ecc7d6;
+  border-radius: 99px;
+}
+
+.avia-rank-item,
+.avia-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: #fff9fc;
+  border: 1px solid #f2dce5;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.avia-rank-item:hover,
+.avia-user-row:hover {
+  border-color: #e9b5ca;
+  transform: translateY(-1px);
+}
+
+.avia-rank-item.rank-1 {
+  background: linear-gradient(135deg, #fff9e6, #fff2cc);
+  border-color: #f2d479;
+}
+
+.avia-rank-item.rank-2 {
+  background: linear-gradient(135deg, #f8f9fc, #edf0f6);
+  border-color: #d6dce8;
+}
+
+.avia-rank-item.rank-3 {
+  background: linear-gradient(135deg, #fff5ee, #fbe8dc);
+  border-color: #eac4ab;
+}
+
+.avia-user-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.avia-user-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.avia-user-meta {
+  font-size: 12px;
+  color: #8c6676;
+}
+
+.avia-user-score {
+  text-align: right;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.avia-user-points {
+  font-size: 15px;
+  font-weight: 900;
+  color: #d65588;
+}
+
+.avia-rank-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  background: #ffe3ee;
+  color: #b44374;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.avia-affection-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.avia-search-input {
+  flex: 1;
+  margin: 0 !important;
+  background: #fff9fc;
+}
+
+.avia-role-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #e6f7ef;
+  color: #21734b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Feed History */
+.avia-feed-filter-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.avia-only-msg-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #845269;
+  cursor: pointer;
+}
+
+.avia-only-msg-label input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--pink-strong);
+}
+
+.avia-feed-item {
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: #fff9fc;
+  border: 1px solid #f2dce5;
+}
+
+.avia-feed-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.avia-food-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  margin-left: 5px;
+  border-radius: 99px;
+  background: #ffe8f1;
+  color: #ad4470;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.avia-feed-msg {
+  margin-top: 7px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff0f6, #fff6f9);
+  border-left: 3.5px solid #e982ac;
+  color: #6b344d;
+  font-size: 13px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.avia-feed-empty-msg {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #aa929d;
+}
+
+/* Desktop Responsive Enhancements */
+@media (min-width: 860px) {
+  .avia-two-col {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .avia-stats-grid {
+    gap: 7px;
+  }
+  .avia-stat-chip {
+    padding: 9px 10px;
+  }
+  .avia-stat-value {
+    font-size: 13px;
+  }
+  .avia-card {
+    padding: 16px;
+  }
+  .avia-topbar {
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  }
 }

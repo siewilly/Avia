@@ -83,10 +83,29 @@ export async function sendWebPushNotification({
       body,
     });
 
+    if (!res.ok) {
+      const detail = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+      console.warn('Web Push rejected:', res.status, detail);
+      return {
+        ok: false,
+        status: res.status,
+        expired: res.status === 404 || res.status === 410,
+        error: detail.slice(0, 160),
+      };
+    }
+
+    let host = 'push-service';
+    try {
+      host = new URL(subscription.endpoint).host;
+    } catch {
+      // Ignore URL parse error
+    }
+    console.log('Web Push sent:', res.status, host);
+
     return {
-      ok: res.ok,
+      ok: true,
       status: res.status,
-      expired: res.status === 404 || res.status === 410,
+      expired: false,
     };
   } catch (err) {
     console.warn('Web Push delivery error:', err.message);

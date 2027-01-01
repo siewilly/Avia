@@ -16,18 +16,32 @@ a.btn-link {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-md);
-  padding: 10px 14px;
-  background: var(--pink-strong);
+  padding: 10px 15px;
+  background: var(--pink-grad);
   color: #fff;
   font-weight: 700;
   font-size: 14px;
   text-decoration: none;
   cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+a.btn-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(227, 118, 160, 0.34);
 }
 
 a.btn-link.secondary {
-  background: #f2edf0;
-  color: #685d64;
+  background: #f4edf0;
+  color: #6b535e;
+  border: 1px solid #e9dce2;
+  box-shadow: none;
+}
+
+a.btn-link.secondary:hover {
+  background: #efe3e9;
+  box-shadow: none;
 }
 
 .auth-prompt {
@@ -52,10 +66,10 @@ a.btn-link.secondary {
 .bound-nickname {
   display: none;
   margin: 12px 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: linear-gradient(160deg, #fff9fc, #fff1f7);
+  border: 1px solid #f0d3df;
   font-size: 13px;
   color: var(--ink);
 }

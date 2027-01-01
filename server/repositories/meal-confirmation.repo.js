@@ -56,3 +56,19 @@ export function getLatestDayFeedback(db, dayKey) {
     note: row.note || '',
   };
 }
+
+export function resetDayConfirmations(db, { dayKey, mealId = null }) {
+  if (mealId) {
+    db.prepare('DELETE FROM meal_confirmations WHERE day_key = ? AND meal_id = ?').run(
+      dayKey,
+      mealId
+    );
+    db.prepare('DELETE FROM meal_reminder_logs WHERE day_key = ? AND meal_id = ?').run(
+      dayKey,
+      mealId
+    );
+  } else {
+    db.prepare('DELETE FROM meal_confirmations WHERE day_key = ?').run(dayKey);
+    db.prepare('DELETE FROM meal_reminder_logs WHERE day_key = ?').run(dayKey);
+  }
+}

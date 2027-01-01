@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('aviaDesktop', {
   submitPet: () => ipcRenderer.invoke('submit-pet'),
   getConfirmations: () => ipcRenderer.invoke('get-confirmations'),
   confirmMeal: (mealId, note = '') => ipcRenderer.invoke('confirm-meal', { mealId, note }),
+  sendBroadcast: (message) => ipcRenderer.invoke('send-broadcast', { message }),
   getReminderSettings: () => ipcRenderer.invoke('get-reminder-settings'),
   setDnd: (enabled) => ipcRenderer.invoke('set-dnd', enabled),
   openSettings: () => ipcRenderer.invoke('open-settings'),

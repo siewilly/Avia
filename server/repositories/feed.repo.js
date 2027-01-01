@@ -154,7 +154,11 @@ export function recordFeedWithQuota(
   }
 
   const cleanNickname = String(nickname ?? '').trim().slice(0, MAX_NICKNAME_LENGTH) || DEFAULT_NICKNAME;
-  const cleanMessage = String(message ?? '').trim().slice(0, MAX_MESSAGE_LENGTH);
+  const rawMessage = String(message ?? '').trim();
+  if (Array.from(rawMessage).length > MAX_MESSAGE_LENGTH) {
+    throw createHttpError(400, 'MESSAGE_TOO_LONG', `留言最多只能輸入 ${MAX_MESSAGE_LENGTH} 個字`);
+  }
+  const cleanMessage = rawMessage;
 
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -281,4 +285,84 @@ export function getRecentFeeds(db, limit = RECENT_FEED_LIMIT) {
       createdAt: row.createdAt,
     };
   });
+}
+
+export function getAdminFeedHistory(
+  db,
+  { limit = 50, offset = 0, query = '', onlyWithMessage = false } = {}
+) {
+  const safeLimit = Math.max(1, Math.min(Number(limit) || 50, 200));
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  const cleanQuery = String(query ?? '').trim();
+
+  const conditions = [];
+  const params = [];
+
+  if (onlyWithMessage) {
+    conditions.push('LENGTH(TRIM(fe.message)) > 0');
+  }
+  if (cleanQuery) {
+    const pattern = `%${cleanQuery}%`;
+    conditions.push(
+      '(fe.nickname LIKE ? OR u.username LIKE ? OR fe.food LIKE ? OR fe.message LIKE ?)'
+    );
+    params.push(pattern, pattern, pattern, pattern);
+  }
+
+  const whereSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const totalRow = db
+    .prepare(`
+      SELECT COUNT(*) AS total
+      FROM feed_events fe
+      JOIN users u ON u.id = fe.user_id
+      ${whereSql}
+    `)
+    .get(...params);
+
+  const rows = db
+    .prepare(`
+      SELECT
+        fe.id,
+        u.username,
+        fe.nickname,
+        fe.food,
+        fe.message,
+        fe.day_key AS dayKey,
+        fe.meal_id AS meal,
+        fe.meal_label AS mealLabel,
+        fe.created_at AS createdAt,
+        COALESCE(ua.total_points, 0) AS totalPoints
+      FROM feed_events fe
+      JOIN users u ON u.id = fe.user_id
+      LEFT JOIN user_affection ua ON ua.user_id = fe.user_id
+      ${whereSql}
+      ORDER BY fe.created_at DESC, fe.id DESC
+      LIMIT ? OFFSET ?
+    `)
+    .all(...params, safeLimit, safeOffset);
+
+  const entries = rows.map((row) => {
+    const levelInfo = resolveLevelInfo(row.totalPoints);
+    return {
+      id: row.id,
+      username: row.username,
+      nickname: row.nickname,
+      food: row.food,
+      message: row.message,
+      dayKey: row.dayKey,
+      meal: row.meal,
+      mealLabel: row.mealLabel,
+      level: levelInfo.level,
+      levelIcon: levelInfo.icon,
+      levelTitle: levelInfo.title,
+      createdAt: row.createdAt,
+    };
+  });
+
+  return {
+    total: Number(totalRow?.total || 0),
+    limit: safeLimit,
+    offset: safeOffset,
+    entries,
+  };
 }

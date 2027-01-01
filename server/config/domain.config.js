@@ -18,7 +18,7 @@ export const ALLOWED_FOOD_IDS = new Set(FOODS.map((food) => food.id));
 
 export const DEFAULT_NICKNAME = '路過的鼠兔飼養員';
 export const MAX_NICKNAME_LENGTH = 20;
-export const MAX_MESSAGE_LENGTH = 100;
+export const MAX_MESSAGE_LENGTH = 20;
 export const MAX_FEEDS_PER_MEAL = 3;
 export const FEED_COOLDOWN_MS = 180000;
 export const MAX_PETS_PER_DAY = 20;

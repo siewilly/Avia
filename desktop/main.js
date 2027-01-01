@@ -39,6 +39,8 @@ let pendingReminderMealId = null;
 let lastFeedNotifyAt = 0;
 let lastSeenFeedId = null;
 let lastSeenConfirmedAt = null;
+let lastSeenBroadcastId = null;
+let todayConfirmations = {};
 let fallbackPollTimer = null;
 let fallbackPollInFlight = false;
 
@@ -270,7 +272,8 @@ function handleFeedEvent(feed) {
     lastSeenFeedId = Math.max(lastSeenFeedId || 0, feed.id);
   }
   console.log(`[Avia Pet] feed event: #${feed.id ?? '?'} ${feed.nickname || '飼養員'} -> ${feed.food || '飼料'}`);
-  if (config.mode === 'owner' && !dndEnabled && config.notifyOnFeed) {
+  const mealConfirmed = Boolean(feed.meal && todayConfirmations?.[feed.meal]?.confirmed);
+  if (config.mode === 'owner' && !dndEnabled && config.notifyOnFeed && !mealConfirmed) {
     if (Date.now() - lastFeedNotifyAt >= 60000) {
       lastFeedNotifyAt = Date.now();
       const who = feed.nickname || '飼養員';
@@ -284,6 +287,9 @@ function handleFeedEvent(feed) {
 
 function handleMealConfirmedEvent(payload) {
   if (!payload) return;
+  if (payload?.confirmations) {
+    todayConfirmations = payload.confirmations;
+  }
   const confirmedAt = Number(payload?.latestFeedback?.confirmedAt || payload?.confirmedAt || 0);
   if (confirmedAt) {
     if (lastSeenConfirmedAt !== null && confirmedAt <= lastSeenConfirmedAt) return;
@@ -298,6 +304,23 @@ function handleMealConfirmedEvent(payload) {
     });
   }
   sendToPet('sse-event', { event: 'meal_confirmed', data: payload });
+}
+
+function handleBroadcastEvent(broadcast) {
+  if (!broadcast || !broadcast.message) return;
+  const id = Number(broadcast.id || 0);
+  if (id) {
+    if (lastSeenBroadcastId !== null && id <= lastSeenBroadcastId) return;
+    lastSeenBroadcastId = Math.max(lastSeenBroadcastId || 0, id);
+  }
+  console.log(`[Avia Pet] admin_broadcast event: #${id || '?'} ${broadcast.adminNickname || 'Avia'} -> ${broadcast.message}`);
+  if (config.mode === 'viewer') {
+    showNativeNotification({
+      title: `📣 ${broadcast.adminNickname || 'Avia'} 廣播！`,
+      body: broadcast.message,
+    });
+  }
+  sendToPet('sse-event', { event: 'admin_broadcast', data: broadcast });
 }
 
 function stopFallbackPoller() {
@@ -317,11 +340,16 @@ async function runFallbackPoll() {
     ]);
 
     const entries = feedsRes.ok && Array.isArray(feedsRes.data?.entries) ? feedsRes.data.entries : [];
+    if (confirmRes.ok && confirmRes.data?.confirmations) {
+      todayConfirmations = confirmRes.data.confirmations;
+    }
     const latestFeedback = confirmRes.ok ? confirmRes.data?.latestFeedback || null : null;
+    const latestBroadcast = confirmRes.ok ? confirmRes.data?.latestBroadcast || null : null;
 
     if (lastSeenFeedId === null) {
       lastSeenFeedId = entries.reduce((max, item) => Math.max(max, Number(item?.id) || 0), 0);
       lastSeenConfirmedAt = Number(latestFeedback?.confirmedAt || 0);
+      lastSeenBroadcastId = Number(latestBroadcast?.id || 0);
       return;
     }
 
@@ -340,6 +368,11 @@ async function runFallbackPoll() {
         latestFeedback,
       });
     }
+
+    const broadcastId = Number(latestBroadcast?.id || 0);
+    if (broadcastId > (lastSeenBroadcastId || 0)) {
+      handleBroadcastEvent(latestBroadcast);
+    }
   } catch (err) {
     console.warn('[Avia Pet] fallback poll error:', err.message);
   } finally {
@@ -352,6 +385,8 @@ function startFallbackPoller({ resetBaseline = false } = {}) {
   if (resetBaseline) {
     lastSeenFeedId = null;
     lastSeenConfirmedAt = null;
+    lastSeenBroadcastId = null;
+    todayConfirmations = {};
   }
   runFallbackPoll();
   fallbackPollTimer = setInterval(runFallbackPoll, 5000);
@@ -433,6 +468,8 @@ async function startSse() {
           handleFeedEvent(parsed);
         } else if (eventName === 'meal_confirmed') {
           handleMealConfirmedEvent(parsed);
+        } else if (eventName === 'admin_broadcast') {
+          handleBroadcastEvent(parsed);
         } else {
           sendToPet('sse-event', { event: eventName, data: parsed });
         }
@@ -874,6 +911,13 @@ function registerIpc() {
     return apiRequest('/api/admin/confirmations', {
       method: 'POST',
       body: { mealId, note: note || '' },
+    });
+  });
+
+  ipcMain.handle('send-broadcast', async (_event, { message } = {}) => {
+    return apiRequest('/api/admin/broadcast', {
+      method: 'POST',
+      body: { message: message || '' },
     });
   });
 

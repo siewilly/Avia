@@ -75,6 +75,7 @@ const ownerAdminSummary = document.getElementById('ownerAdminSummary');
 const ownerOpenMobileBtn = document.getElementById('ownerOpenMobileBtn');
 const ownerChips = Array.from(document.querySelectorAll('.owner-chip[data-reply-note]'));
 const ownerReplyNote = document.getElementById('ownerReplyNote');
+const ownerBroadcastBtn = document.getElementById('ownerBroadcastBtn');
 const ownerMealBtns = Array.from(document.querySelectorAll('[data-owner-meal]'));
 const ownerReplyStatus = document.getElementById('ownerReplyStatus');
 
@@ -606,6 +607,26 @@ for (const btn of ownerMealBtns) {
   });
 }
 
+if (ownerBroadcastBtn) {
+  ownerBroadcastBtn.addEventListener('click', async () => {
+    const message = ownerReplyNote.value.trim();
+    if (!message) {
+      ownerReplyStatus.textContent = '請先輸入要廣播給飼養員的話！';
+      return;
+    }
+    ownerBroadcastBtn.disabled = true;
+    const res = await window.aviaDesktop.sendBroadcast(message);
+    ownerBroadcastBtn.disabled = false;
+    if (res.ok) {
+      ownerReplyNote.value = '';
+      triggerCelebration();
+      ownerReplyStatus.textContent = '📣 已廣播給所有飼養員與桌寵！';
+    } else {
+      ownerReplyStatus.textContent = res.error || '廣播失敗，請確認管理員登入狀態';
+    }
+  });
+}
+
 // Reminder bubble quick actions
 for (const chip of noteChips) {
   chip.addEventListener('click', () => {
@@ -670,6 +691,14 @@ function handleSseEvent({ event, data }) {
       title: `💗 Avia 已確認${feedback?.mealLabel || '用餐'}`,
       body: noteText,
       durationMs: 8000,
+    });
+  } else if (event === 'admin_broadcast') {
+    playSound();
+    triggerCelebration();
+    showBubble({
+      title: `📣 ${data.adminNickname || 'Avia'} 廣播！`,
+      body: data.message || '',
+      durationMs: 9000,
     });
   } else if (event === 'meal_reminder') {
     // Allow bubble/sound for Avia owner mode or forced test notifications

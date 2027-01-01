@@ -44,7 +44,7 @@
             <button type="button" class="food-chip" data-food="胡蘿蔔">🥕 胡蘿蔔</button>
             <button type="button" class="food-chip" data-food="小點心">🍓 小點心</button>
           </div>
-          <input id="viewerFeedMsg" class="panel-input" type="text" maxlength="100" placeholder="留言（選填，最多 100 字）" />
+          <input id="viewerFeedMsg" class="panel-input" type="text" maxlength="20" placeholder="留言（選填，最多 20 字）" />
           <div class="panel-btn-row">
             <button id="viewerFeedSubmitBtn" class="panel-btn primary" type="button">🥣 送出餵食</button>
             <button id="viewerPetBtn" class="panel-btn secondary" type="button">💗 摸摸</button>
@@ -73,12 +73,13 @@
             <button type="button" class="chip owner-chip" data-reply-note="吃飽啦 💗">吃飽啦</button>
             <button type="button" class="chip owner-chip" data-reply-note="喝杯飲料中 🧋">喝飲料中</button>
           </div>
-          <input id="ownerReplyNote" class="panel-input" type="text" maxlength="60" placeholder="選填：回覆大家一句話（最多 60 字）" />
+          <input id="ownerReplyNote" class="panel-input" type="text" maxlength="120" placeholder="選填：回覆吃飯或單純廣播說話（最多 120 字）" />
           <div class="meal-row">
             <button type="button" class="meal-btn" data-owner-meal="breakfast">早餐</button>
             <button type="button" class="meal-btn" data-owner-meal="lunch">午餐</button>
             <button type="button" class="meal-btn" data-owner-meal="dinner">晚餐</button>
           </div>
+          <button id="ownerBroadcastBtn" class="panel-btn primary full" type="button">📣 單純廣播說話</button>
           <div id="ownerReplyStatus" class="panel-status"></div>
         </div>
       </div>

@@ -1013,4 +1013,234 @@ try {
   }
 }
 
+// 18. iOS-safe VAPID subject, Viewer Web Push, Admin standalone broadcast, and all-users affection dashboard
+{
+  const pushCalls = [];
+  const mockFetch = async (url, init = {}) => {
+    pushCalls.push({ url: String(url), headers: init.headers || {} });
+    return { ok: true, status: 201, text: async () => '' };
+  };
+
+  const bApp = createApp({
+    configOverrides: { DB_PATH: ':memory:', HOST: '127.0.0.1', PORT: 0 },
+    secret: 'test-secret-key-for-broadcast-0123456789',
+    nowFn: () => Date.parse('2027-01-02T12:15:00+08:00'),
+    fetchImpl: mockFetch,
+    enableScheduler: false,
+  });
+  assert.equal(bApp.vapid.subject.endsWith('.local'), false, 'VAPID subject must not use .local for Apple APNs');
+
+  await new Promise((resolve) => bApp.server.listen(0, '127.0.0.1', resolve));
+  const bUrl = `http://127.0.0.1:${bApp.server.address().port}`;
+  const bPubSse = collectSseEvents(`${bUrl}/api/events/stream?channel=public`);
+  const bObsSse = collectSseEvents(`${bUrl}/api/events/stream?channel=obs`);
+  const bDeskSse = collectSseEvents(`${bUrl}/api/events/stream?channel=desktop`);
+
+  try {
+    await Promise.all([bPubSse.ready, bObsSse.ready, bDeskSse.ready]);
+
+    // Register admin + active feeder + 0-point viewer
+    const adminReg = await fetch(`${bUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'b_admin', nickname: 'Avia主播', password: 'password1' }),
+    });
+    assert.equal(adminReg.status, 201);
+    setUserAdminRole(bApp.db, { username: 'b_admin', isAdmin: true });
+    const adminCookie = `avia_user_sid=${extractCookieValue(adminReg, 'avia_user_sid').value}`;
+
+    const fanReg = await fetch(`${bUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'b_fan', nickname: '一號粉絲', password: 'password1' }),
+    });
+    const fanCookie = `avia_user_sid=${extractCookieValue(fanReg, 'avia_user_sid').value}`;
+    await fetch(`${bUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: fanCookie },
+      body: JSON.stringify({ food: '胡蘿蔔', message: '午餐加油' }),
+    });
+
+    await fetch(`${bUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'b_zero', nickname: '潛水觀眾', password: 'password1' }),
+    });
+
+    // Subscribe one admin endpoint and one viewer endpoint
+    const makeKeys = () => {
+      const e = crypto.createECDH('prime256v1');
+      e.generateKeys();
+      return { p256dh: e.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') };
+    };
+    await fetch(`${bUrl}/api/admin/push/subscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ subscription: { endpoint: 'https://push.example.com/admin-1', keys: makeKeys() } }),
+    });
+    const viewerSubRes = await fetch(`${bUrl}/api/push/subscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: fanCookie },
+      body: JSON.stringify({ subscription: { endpoint: 'https://push.example.com/viewer-1', keys: makeKeys() } }),
+    });
+    assert.equal(viewerSubRes.status, 201);
+
+    // Admin broadcast reaches public/obs/desktop SSE + viewer push ONLY (not admin push)
+    const bRes = await (
+      await fetch(`${bUrl}/api/admin/broadcast`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ message: '今天晚上八點開台喔！' }),
+      })
+    ).json();
+    assert.equal(bRes.ok, true);
+    assert.equal(bRes.broadcast.message, '今天晚上八點開台喔！');
+    assert.equal(bRes.pushResult.total, 1);
+    assert.equal(bRes.pushResult.sent, 1);
+    assert.equal(pushCalls.length, 1);
+    assert.equal(pushCalls[0].url, 'https://push.example.com/viewer-1');
+
+    for (const sse of [bPubSse, bObsSse, bDeskSse]) {
+      const ev = await waitForEvent(sse.events, 'admin_broadcast');
+      assert.equal(ev.data.message, '今天晚上八點開台喔！');
+    }
+
+    const today = await (await fetch(`${bUrl}/api/confirmations/today`)).json();
+    assert.equal(today.latestBroadcast.message, '今天晚上八點開台喔！');
+
+    // Meal confirmation also sends Web Push to viewer subscriptions
+    await fetch(`${bUrl}/api/admin/confirmations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ mealId: 'lunch', note: '開動啦！' }),
+    });
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(pushCalls.length, 2);
+    assert.equal(pushCalls[1].url, 'https://push.example.com/viewer-1');
+
+    // While lunch is confirmed, feeding must NOT push admin reminders or feed notifications
+    const fAfterConfirm = await fetch(`${bUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: fanCookie },
+      body: JSON.stringify({ food: '胡蘿蔔', message: '飯後點心' }),
+    });
+    // fan already fed once at 12:15 (same timestamp -> cooldown unless we call notifyFeed directly)
+    assert.equal(fAfterConfirm.status, 429);
+    const suppressedAfterConfirm = await bApp.reminderScheduler.notifyFeed({
+      meal: 'lunch',
+      nickname: '一號粉絲',
+      food: '胡蘿蔔',
+      message: '飯後點心',
+    });
+    assert.equal(suppressedAfterConfirm.notified, false);
+    assert.equal(suppressedAfterConfirm.reason, 'already_confirmed');
+    assert.equal(pushCalls.length, 2);
+
+    // Reset confirmations clears today's confirmations and reminder logs, allowing pushes again
+    const resetRes = await (
+      await fetch(`${bUrl}/api/admin/confirmations/reset`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({}),
+      })
+    ).json();
+    assert.equal(resetRes.ok, true);
+    assert.deepEqual(resetRes.confirmations, {});
+    assert.equal(resetRes.latestFeedback, null);
+
+    const feedPushRes = await bApp.reminderScheduler.notifyFeed({
+      meal: 'lunch',
+      nickname: '一號粉絲',
+      food: '胡蘿蔔',
+      message: '重設後提醒',
+    });
+    assert.equal(feedPushRes.notified, true);
+    assert.equal(pushCalls.length, 3);
+    assert.equal(pushCalls[2].url, 'https://push.example.com/admin-1');
+
+    // Disabling notifyOnFeed suppresses admin feed push
+    await fetch(`${bUrl}/api/admin/reminder-settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ notifyOnFeed: false }),
+    });
+    const feedPushOff = await bApp.reminderScheduler.notifyFeed({
+      meal: 'lunch',
+      nickname: '一號粉絲',
+      food: '胡蘿蔔',
+      message: '這則不該推播',
+    });
+    assert.equal(feedPushOff.notified, false);
+    assert.equal(feedPushOff.reason, 'disabled');
+    assert.equal(pushCalls.length, 3);
+
+    // GET /api/admin/affection blocks unauth/non-admin, returns leaderboard + ALL users incl. 0-pt
+    assert.equal((await fetch(`${bUrl}/api/admin/affection`)).status, 401);
+    assert.equal((await fetch(`${bUrl}/api/admin/affection`, { headers: { Cookie: fanCookie } })).status, 403);
+    const affRes = await (
+      await fetch(`${bUrl}/api/admin/affection`, { headers: { Cookie: adminCookie } })
+    ).json();
+    assert.equal(affRes.leaderboard.length, 1);
+    assert.equal(affRes.leaderboard[0].nickname, '一號粉絲');
+    assert.equal(affRes.users.length, 3);
+    assert.equal(affRes.users[0].nickname, '一號粉絲');
+    assert.ok(affRes.users[0].totalPoints > 0);
+    assert.ok(affRes.users.some((u) => u.username === 'b_zero' && u.totalPoints === 0));
+
+    // 20-char feed message limit enforced server-side (21 chars -> 400, 20 chars -> 201)
+    const tooLongRes = await fetch(`${bUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: fanCookie },
+      body: JSON.stringify({ food: '胡蘿蔔', message: '一二三四五六七八九十一二三四五六七八九十一' }),
+    });
+    assert.equal(tooLongRes.status, 400);
+    assert.equal((await tooLongRes.json()).code, 'MESSAGE_TOO_LONG');
+
+    const exact20App = createApp({
+      configOverrides: { DB_PATH: ':memory:', HOST: '127.0.0.1', PORT: 0 },
+      secret: 'test-secret-key-for-msg-len-01234567890',
+      nowFn: () => Date.parse('2027-01-02T12:15:00+08:00'),
+      enableScheduler: false,
+    });
+    await new Promise((resolve) => exact20App.server.listen(0, '127.0.0.1', resolve));
+    const eUrl = `http://127.0.0.1:${exact20App.server.address().port}`;
+    try {
+      const eReg = await fetch(`${eUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'exact_fan', nickname: '剛好二十', password: 'password1' }),
+      });
+      const eCookie = `avia_user_sid=${extractCookieValue(eReg, 'avia_user_sid').value}`;
+      const ok20Res = await fetch(`${eUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: eCookie },
+        body: JSON.stringify({ food: '小點心', message: '一二三四五六七八九十一二三四五六七八九十' }),
+      });
+      assert.equal(ok20Res.status, 201);
+    } finally {
+      await exact20App.close();
+    }
+
+    // Admin feeding history API blocks unauth/non-admin, supports search & onlyWithMessage
+    assert.equal((await fetch(`${bUrl}/api/admin/feeds`)).status, 401);
+    assert.equal((await fetch(`${bUrl}/api/admin/feeds`, { headers: { Cookie: fanCookie } })).status, 403);
+    const histAll = await (
+      await fetch(`${bUrl}/api/admin/feeds?onlyWithMessage=1&q=午餐`, { headers: { Cookie: adminCookie } })
+    ).json();
+    assert.equal(histAll.total, 1);
+    assert.equal(histAll.entries[0].username, 'b_fan');
+    assert.equal(histAll.entries[0].nickname, '一號粉絲');
+    assert.equal(histAll.entries[0].message, '午餐加油');
+    assert.equal(histAll.entries[0].food, '胡蘿蔔');
+    assert.equal(histAll.entries[0].mealLabel, '午餐');
+
+    console.log('PASS 18: iOS-safe VAPID subject, viewer Web Push, broadcast, affection API, 20-char limit, and admin feed history');
+  } finally {
+    bPubSse.close();
+    bObsSse.close();
+    bDeskSse.close();
+    await bApp.close();
+  }
+}
+
 console.log('\nALL SMOKE TESTS PASSED!');

@@ -20,6 +20,11 @@ export function startObsLiveListener({ animator, reminderEl }) {
         : payload?.title || '🍚 Avia，該吃飯囉！';
       mealReminder.showExternalReminder(text);
     },
+    admin_broadcast: (payload) => {
+      animator.triggerHappy();
+      const who = payload?.adminNickname || 'Avia';
+      mealReminder.showExternalReminder(`📣 ${who} 廣播：${payload?.message || ''}`);
+    },
   });
 
   return () => {

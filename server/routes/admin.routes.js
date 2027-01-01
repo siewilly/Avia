@@ -2,9 +2,16 @@ import { MEAL_BY_ID } from '../config/domain.config.js';
 import { getClientIp, isSecureRequest, readJsonBody } from '../http/request.js';
 import { sendJson } from '../http/response.js';
 import {
+  getAffectionLeaderboard,
+  getAllUsersAffection,
+} from '../repositories/affection.repo.js';
+import { createBroadcast } from '../repositories/broadcast.repo.js';
+import { getAdminFeedHistory } from '../repositories/feed.repo.js';
+import {
   confirmMeal,
   getDayConfirmations,
   getLatestDayFeedback,
+  resetDayConfirmations,
 } from '../repositories/meal-confirmation.repo.js';
 import {
   countPushSubscriptions,
@@ -61,6 +68,32 @@ export function createAdminRoutes({
   return {
     'GET /api/push/vapid-public-key': (_req, res) => {
       sendJson(res, 200, { publicKey: vapid?.publicKey || '' });
+    },
+
+    'POST /api/push/subscribe': async (req, res) => {
+      const now = nowFn();
+      const user = getSessionUser(req, now);
+      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
+      const sub = body.subscription || body;
+      upsertPushSubscription(db, {
+        role: 'viewer',
+        adminId: null,
+        userId: user?.id || null,
+        endpoint: sub.endpoint,
+        p256dh: sub.keys?.p256dh,
+        auth: sub.keys?.auth,
+        deviceLabel: body.deviceLabel || req.headers['user-agent'] || '',
+        now,
+      });
+      sendJson(res, 201, { ok: true, subscriptionCount: countPushSubscriptions(db, 'viewer') });
+    },
+
+    'POST /api/push/unsubscribe': async (req, res) => {
+      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
+      if (body.endpoint) {
+        deletePushSubscription(db, body.endpoint);
+      }
+      sendJson(res, 200, { ok: true, subscriptionCount: countPushSubscriptions(db, 'viewer') });
     },
 
     'GET /api/admin/me': (req, res) => {
@@ -186,16 +219,104 @@ export function createAdminRoutes({
       };
       eventBus.broadcast(['obs', 'public', 'desktop'], 'meal_confirmed', payload);
       integrations?.emitMealConfirmed(payload);
+      reminderScheduler
+        ?.sendViewerPush({
+          title: `💗 Avia 已確認${latestFeedback.mealLabel}`,
+          body: latestFeedback.note || '我已經去吃飯囉！謝謝大家提醒 💗',
+          url: '/',
+        })
+        .catch((err) => {
+          console.warn('Viewer push on meal confirmation failed:', err.message);
+        });
 
       sendJson(res, 200, { ok: true, ...payload });
+    },
+
+    'POST /api/admin/confirmations/reset': async (req, res) => {
+      const now = nowFn();
+      const admin = requireAdmin(req, res, now);
+      if (!admin) return;
+
+      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES).catch(() => ({}));
+      const rawMealId = body.mealId ? String(body.mealId).trim() : null;
+      const mealId = rawMealId && MEAL_BY_ID.has(rawMealId) ? rawMealId : null;
+      const dayKey = getTaipeiDayKey(now);
+
+      resetDayConfirmations(db, { dayKey, mealId });
+      const confirmations = getDayConfirmations(db, dayKey);
+      const latestFeedback = getLatestDayFeedback(db, dayKey);
+      const payload = { dayKey, confirmations, latestFeedback };
+      eventBus.broadcast(['obs', 'public', 'desktop'], 'meal_confirmed', payload);
+      sendJson(res, 200, { ok: true, ...payload });
+    },
+
+    'POST /api/admin/broadcast': async (req, res) => {
+      const now = nowFn();
+      const admin = requireAdmin(req, res, now);
+      if (!admin) return;
+
+      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
+      let broadcast;
+      try {
+        broadcast = createBroadcast(db, {
+          adminId: admin.id,
+          adminNickname: admin.nickname,
+          message: body.message,
+          now,
+        });
+      } catch (err) {
+        if (err.status && err.status < 500) {
+          sendJson(res, err.status, { error: err.message, code: err.code });
+          return;
+        }
+        throw err;
+      }
+
+      eventBus.broadcast(['public', 'obs', 'desktop'], 'admin_broadcast', broadcast);
+      const pushResult = reminderScheduler
+        ? await reminderScheduler.sendViewerPush({
+            title: `📣 ${admin.nickname || 'Avia'} 廣播！`,
+            body: broadcast.message,
+            url: '/',
+          })
+        : { total: 0, sent: 0, removed: 0, errors: [] };
+
+      sendJson(res, 201, { ok: true, broadcast, pushResult });
+    },
+
+    'GET /api/admin/affection': (req, res) => {
+      const now = nowFn();
+      const admin = requireAdmin(req, res, now);
+      if (!admin) return;
+
+      const dayKey = getTaipeiDayKey(now);
+      sendJson(res, 200, {
+        dayKey,
+        leaderboard: getAffectionLeaderboard(db, 10),
+        users: getAllUsersAffection(db, dayKey),
+      });
+    },
+
+    'GET /api/admin/feeds': (req, res, reqUrl) => {
+      const admin = requireAdmin(req, res, nowFn());
+      if (!admin) return;
+
+      const limit = Number(reqUrl.searchParams.get('limit')) || 50;
+      const offset = Number(reqUrl.searchParams.get('offset')) || 0;
+      const query = reqUrl.searchParams.get('q') || '';
+      const rawOnlyMsg = reqUrl.searchParams.get('onlyWithMessage');
+      const onlyWithMessage = rawOnlyMsg === '1' || rawOnlyMsg === 'true';
+
+      sendJson(res, 200, getAdminFeedHistory(db, { limit, offset, query, onlyWithMessage }));
     },
 
     'GET /api/admin/reminder-settings': (req, res) => {
       const admin = requireAdmin(req, res, nowFn());
       if (!admin) return;
       const preferences = getOwnerPreferences(db);
-      const subscriptionCount = countPushSubscriptions(db);
-      sendJson(res, 200, { preferences, subscriptionCount });
+      const subscriptionCount = countPushSubscriptions(db, 'admin');
+      const viewerSubscriptionCount = countPushSubscriptions(db, 'viewer');
+      sendJson(res, 200, { preferences, subscriptionCount, viewerSubscriptionCount });
     },
 
     'POST /api/admin/reminder-settings': async (req, res) => {
@@ -207,6 +328,7 @@ export function createAdminRoutes({
       const preferences = updateOwnerPreferences(db, {
         dndEnabled: typeof body.dndEnabled === 'boolean' ? body.dndEnabled : undefined,
         reminderIntervalMs: body.reminderIntervalMs,
+        notifyOnFeed: typeof body.notifyOnFeed === 'boolean' ? body.notifyOnFeed : undefined,
         now,
       });
       eventBus.broadcast(['desktop'], 'owner_preferences', preferences);
@@ -221,14 +343,16 @@ export function createAdminRoutes({
       const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
       const sub = body.subscription || body;
       upsertPushSubscription(db, {
+        role: 'admin',
         adminId: admin.id,
+        userId: admin.id,
         endpoint: sub.endpoint,
         p256dh: sub.keys?.p256dh,
         auth: sub.keys?.auth,
         deviceLabel: body.deviceLabel || req.headers['user-agent'] || '',
         now,
       });
-      sendJson(res, 201, { ok: true, subscriptionCount: countPushSubscriptions(db) });
+      sendJson(res, 201, { ok: true, subscriptionCount: countPushSubscriptions(db, 'admin') });
     },
 
     'POST /api/admin/push/unsubscribe': async (req, res) => {
@@ -239,7 +363,7 @@ export function createAdminRoutes({
       if (body.endpoint) {
         deletePushSubscription(db, body.endpoint);
       }
-      sendJson(res, 200, { ok: true, subscriptionCount: countPushSubscriptions(db) });
+      sendJson(res, 200, { ok: true, subscriptionCount: countPushSubscriptions(db, 'admin') });
     },
 
     'POST /api/admin/push/test': async (req, res) => {

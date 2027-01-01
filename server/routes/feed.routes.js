@@ -156,7 +156,7 @@ export function createFeedRoutes({
           });
         }
         integrations?.emitFeed(result.event);
-        reminderScheduler?.evaluateAndNotify().catch((err) => {
+        reminderScheduler?.handleFeedActivity(result.event).catch((err) => {
           console.warn('Reminder check after feed failed:', err.message);
         });
         sendJson(res, 201, result);

@@ -2,8 +2,13 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ed9db9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Avia 餵食">
+  <link rel="apple-touch-icon" href="obs/assets/happy_01.png">
   <link rel="manifest" href="manifest.webmanifest">
   <title>Avia Feeding Center</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,9 +26,12 @@
     <button class="avia-reply-toast-close" id="aviaReplyToastClose" type="button" aria-label="關閉通知">×</button>
   </div>
   <header>
-    <div>
-      <div class="brand">🐭 Avia <span>Feeding Center</span></div>
-      <div class="tiny">今天也要記得吃飯喔！</div>
+    <div class="brand-wrap">
+      <img class="brand-avatar" src="obs/assets/happy_01.png" alt="Avia">
+      <div>
+        <div class="brand">Avia <span>Feeding Center</span></div>
+        <div class="tiny">今天也要記得吃飯喔！</div>
+      </div>
     </div>
     <div class="header-actions">
       <div class="header-group" id="headerGuestActions">
@@ -90,8 +98,8 @@
           <div class="affection-box" id="affectionCard"></div>
         </div>
 
-        <label class="tiny" for="message">留言（選填）</label>
-        <textarea class="field" id="message" rows="2" maxlength="100" placeholder="今天也要好好吃飯喔！"></textarea>
+        <label class="tiny" for="message">留言（選填，最多 20 字）</label>
+        <textarea class="field" id="message" rows="2" maxlength="20" placeholder="今天也要好好吃飯喔！（最多 20 字）"></textarea>
         <div class="row">
           <button id="feedBtn" type="button">🥣 請先登入後餵食</button>
         </div>

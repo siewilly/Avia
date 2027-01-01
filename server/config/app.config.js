@@ -15,7 +15,7 @@ export function createAppConfig(overrides = {}) {
     VAPID_FILE: path.join(ROOT_DIR, 'data', '.vapid.json'),
     VAPID_PUBLIC_KEY: (process.env.VAPID_PUBLIC_KEY || '').trim(),
     VAPID_PRIVATE_KEY: (process.env.VAPID_PRIVATE_KEY || '').trim(),
-    VAPID_SUBJECT: (process.env.VAPID_SUBJECT || 'mailto:avia@feeding-center.local').trim(),
+    VAPID_SUBJECT: (process.env.VAPID_SUBJECT || 'https://github.com/siewilly/Avia').trim(),
     REMINDER_SCHEDULER_MS: Number(process.env.REMINDER_SCHEDULER_MS) || 60000,
     TRUST_PROXY: String(process.env.TRUST_PROXY || 'false').toLowerCase() === 'true',
     PREVIEW_MODE: String(process.env.PREVIEW_MODE || 'false').toLowerCase() === 'true',

@@ -304,3 +304,47 @@ export function getAffectionLeaderboard(db, limit = AFFECTION_RULES.LEADERBOARD_
     };
   });
 }
+
+export function getAllUsersAffection(db, dayKey) {
+  const prevDayKey = getPreviousDayKey(dayKey);
+  const rows = db
+    .prepare(`
+      SELECT
+        u.id,
+        u.username,
+        u.nickname,
+        u.is_admin AS isAdmin,
+        COALESCE(ua.total_points, 0) AS totalPoints,
+        COALESCE(ua.streak_days, 0) AS streakDays,
+        ua.last_feed_day AS lastFeedDay,
+        ua.daily_day_key AS dailyDayKey,
+        COALESCE(ua.daily_points, 0) AS dailyPoints,
+        ua.updated_at AS updatedAt
+      FROM users u
+      LEFT JOIN user_affection ua ON ua.user_id = u.id
+      ORDER BY totalPoints DESC, COALESCE(ua.updated_at, u.created_at) ASC, u.id ASC
+    `)
+    .all();
+
+  return rows.map((row, index) => {
+    const levelInfo = resolveLevelInfo(row.totalPoints);
+    const sameDay = Boolean(row.dailyDayKey && row.dailyDayKey === dayKey);
+    const isStreakActive = Boolean(
+      row.lastFeedDay && (row.lastFeedDay === dayKey || row.lastFeedDay === prevDayKey)
+    );
+    return {
+      rank: index + 1,
+      id: row.id,
+      username: row.username,
+      nickname: row.nickname,
+      isAdmin: Boolean(row.isAdmin),
+      totalPoints: Number(row.totalPoints || 0),
+      dailyPoints: sameDay ? Number(row.dailyPoints || 0) : 0,
+      streakDays: isStreakActive ? Number(row.streakDays || 0) : 0,
+      level: levelInfo.level,
+      icon: levelInfo.icon,
+      title: levelInfo.title,
+      updatedAt: row.updatedAt || null,
+    };
+  });
+}

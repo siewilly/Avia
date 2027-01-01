@@ -19,7 +19,7 @@ export function getOrCreateVapidKeys({
   vapidFilePath,
   envPublicKey = '',
   envPrivateKey = '',
-  subject = 'mailto:avia@feeding-center.local',
+  subject = 'https://github.com/siewilly/Avia',
 } = {}) {
   if (envPublicKey && envPrivateKey) {
     return { publicKey: envPublicKey, privateKey: envPrivateKey, subject };
@@ -56,7 +56,11 @@ function buildPrivateKeyObject(publicKeyBase64Url, privateKeyBase64Url) {
   }
   const x = toBase64Url(pub.subarray(1, 33));
   const y = toBase64Url(pub.subarray(33, 65));
-  const d = privateKeyBase64Url;
+  let priv = Buffer.from(privateKeyBase64Url, 'base64url');
+  if (priv.length < 32) {
+    priv = Buffer.concat([Buffer.alloc(32 - priv.length), priv]);
+  }
+  const d = toBase64Url(priv);
 
   return crypto.createPrivateKey({
     key: { kty: 'EC', crv: 'P-256', x, y, d },
@@ -77,7 +81,7 @@ export function buildVapidAuthorization({
     JSON.stringify({
       aud: audience,
       exp: nowSec + 12 * 3600,
-      sub: subject || 'mailto:avia@feeding-center.local',
+      sub: subject || 'https://github.com/siewilly/Avia',
     })
   );
   const unsigned = `${header}.${payload}`;

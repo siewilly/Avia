@@ -20,11 +20,13 @@ export function createReminderScheduler({
   isAnytimeFeedEnabled = () => false,
 }) {
   let timerId = null;
+  let lastFeedPushAt = 0;
 
-  async function broadcastWebPush(payload) {
-    const subs = listPushSubscriptions(db);
+  async function broadcastWebPush(payload, role = 'admin') {
+    const subs = listPushSubscriptions(db, role);
     let sent = 0;
     let removed = 0;
+    const errors = [];
 
     for (const sub of subs) {
       const result = await sendWebPushNotification({
@@ -35,12 +37,54 @@ export function createReminderScheduler({
       });
       if (result.ok) {
         sent += 1;
-      } else if (result.expired) {
-        deletePushSubscription(db, sub.endpoint);
-        removed += 1;
+      } else {
+        errors.push({ status: result.status, error: result.error || 'push_failed' });
+        if (result.expired) {
+          deletePushSubscription(db, sub.endpoint);
+          removed += 1;
+        }
       }
     }
-    return { total: subs.length, sent, removed };
+    return { total: subs.length, sent, removed, errors };
+  }
+
+  async function sendViewerPush(payload) {
+    return broadcastWebPush(payload, 'viewer');
+  }
+
+  async function notifyFeed(event) {
+    const now = nowFn();
+    const prefs = getOwnerPreferences(db);
+    if (prefs.dndEnabled || !prefs.notifyOnFeed) {
+      return { notified: false, reason: 'disabled' };
+    }
+    const mealId =
+      event?.meal || getActiveMeal(now)?.id || (isAnytimeFeedEnabled() ? 'dinner' : null);
+    if (mealId) {
+      const confirmations = getDayConfirmations(db, getTaipeiDayKey(now));
+      if (confirmations?.[mealId]?.confirmed) {
+        return { notified: false, reason: 'already_confirmed' };
+      }
+    }
+    const cooldownMs = isAnytimeFeedEnabled() ? 15000 : 60000;
+    if (now - lastFeedPushAt < cooldownMs) {
+      return { notified: false, reason: 'throttled' };
+    }
+    lastFeedPushAt = now;
+    const payload = {
+      title: `🥕 ${event?.nickname || '飼養員'} 投餵了 ${event?.food || '飼料'}`,
+      body: event?.message ? `「${event.message}」` : '記得照顧自己喔 💗',
+      url: '/avia/',
+      createdAt: now,
+    };
+    const pushResult = await broadcastWebPush(payload, 'admin');
+    return { notified: true, payload, pushResult };
+  }
+
+  async function handleFeedActivity(event) {
+    const rem = await evaluateAndNotify();
+    if (rem?.notified) return rem;
+    return notifyFeed(event);
   }
 
   async function evaluateAndNotify() {
@@ -129,5 +173,13 @@ export function createReminderScheduler({
     }
   }
 
-  return { start, stop, evaluateAndNotify, sendTestPush };
+  return {
+    start,
+    stop,
+    evaluateAndNotify,
+    sendTestPush,
+    sendViewerPush,
+    notifyFeed,
+    handleFeedActivity,
+  };
 }

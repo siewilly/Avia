@@ -2,8 +2,13 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ed9db9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Avia 回報">
+  <link rel="apple-touch-icon" href="../obs/assets/happy_01.png">
   <link rel="manifest" href="../manifest.webmanifest">
   <title>Avia 吃飯回報與推播</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,81 +19,227 @@
   <link rel="stylesheet" href="../css/auth.css">
   <link rel="stylesheet" href="../css/avia-mobile.css">
 </head>
-<body>
-  <header>
-    <div>
-      <div class="brand">💗 Avia <span>回報小幫手</span></div>
-      <div class="tiny">手機吃飯回報・推播通知・勿擾設定</div>
+<body class="avia-body">
+  <header class="avia-topbar">
+    <div class="avia-topbar-brand">
+      <img class="avia-mini-avatar" src="../obs/assets/happy_01.png" alt="Avia">
+      <div>
+        <div class="brand">Avia <span>管理控制台</span></div>
+        <div class="tiny">吃飯回報・廣播・好感度・推播</div>
+      </div>
     </div>
-    <a class="btn-link secondary" id="aviaBackHomeLink" href="../">← 回首頁</a>
+    <div class="avia-topbar-actions">
+      <button class="secondary avia-refresh-btn" id="aviaPageRefreshBtn" type="button" style="display:none" title="重新整理資料">🔄 重新整理</button>
+      <a class="btn-link secondary" id="aviaBackHomeLink" href="../">← 回首頁</a>
+    </div>
   </header>
 
   <main class="avia-page">
-    <section class="panel avia-card" id="aviaLoginCard">
+    <!-- 登入卡片 -->
+    <section class="panel avia-login-card" id="aviaLoginCard">
+      <img class="avia-login-avatar" src="../obs/assets/happy_01.png" alt="Avia 鼠兔">
       <h2>🔐 登入管理員帳號</h2>
-      <p class="tiny">請使用伺服器端已授予管理員權限的註冊帳號登入，此頁面僅提供吃飯回覆與推播通知設定。</p>
-      <input class="field" id="aviaUsername" type="text" autocomplete="username" placeholder="已授權的管理員帳號">
-      <input class="field" id="aviaPassword" type="password" autocomplete="current-password" placeholder="密碼">
-      <button id="aviaLoginBtn" type="button" style="width:100%">登入</button>
+      <p class="tiny avia-login-sub">請使用伺服器端已授予管理員權限的註冊帳號登入。<br>此頁面僅供吃飯回覆、廣播、查看好感度與推播設定。</p>
+      <div class="avia-form-group">
+        <label class="avia-label" for="aviaUsername">管理員帳號</label>
+        <input class="field" id="aviaUsername" type="text" autocomplete="username" placeholder="已授權的管理員帳號">
+      </div>
+      <div class="avia-form-group">
+        <label class="avia-label" for="aviaPassword">密碼</label>
+        <input class="field" id="aviaPassword" type="password" autocomplete="current-password" placeholder="請輸入密碼">
+      </div>
+      <button class="avia-primary-btn" id="aviaLoginBtn" type="button">登入管理員</button>
       <div class="status" id="aviaLoginStatus"></div>
     </section>
 
-    <div id="aviaMainArea" style="display:none; flex-direction:column; gap:14px">
-      <section class="panel avia-card">
-        <div class="row" style="justify-content:space-between">
-          <span class="pill" id="aviaAccountPill">已登入</span>
-          <button class="secondary" id="aviaLogoutBtn" type="button" style="padding:7px 12px;font-size:13px">登出</button>
+    <!-- 登入後主畫面 -->
+    <div id="aviaMainArea" class="avia-main-area" style="display:none">
+      <!-- 頂部狀態總覽 Hero -->
+      <section class="avia-hero">
+        <div class="avia-hero-top">
+          <div class="avia-hero-profile">
+            <img class="avia-hero-avatar" src="../obs/assets/happy_01.png" alt="Avia">
+            <div>
+              <span class="pill avia-hero-pill" id="aviaAccountPill">已登入</span>
+              <div class="avia-hero-sub">辛苦了！記得按時吃飯照顧自己 💗</div>
+            </div>
+          </div>
+          <button class="avia-logout-btn" id="aviaLogoutBtn" type="button">登出</button>
+        </div>
+        <div class="avia-stats-grid">
+          <div class="avia-stat-chip">
+            <span class="avia-stat-label">今日用餐</span>
+            <strong class="avia-stat-value" id="statMealsDone">0 / 3 餐</strong>
+          </div>
+          <div class="avia-stat-chip">
+            <span class="avia-stat-label">飼養員總數</span>
+            <strong class="avia-stat-value" id="statUsersCount">0 位</strong>
+          </div>
+          <div class="avia-stat-chip">
+            <span class="avia-stat-label">推播訂閱</span>
+            <strong class="avia-stat-value" id="statPushCount">管理 0 · 觀眾 0</strong>
+          </div>
         </div>
       </section>
 
-      <section class="panel avia-card">
-        <h2>🍚 一鍵回報吃飯（同步回饋給所有觀眾與桌寵）</h2>
-        <div class="avia-chip-row">
-          <button class="avia-chip" type="button" data-quick-note="正在吃飯 🍽️">正在吃飯 🍽️</button>
-          <button class="avia-chip" type="button" data-quick-note="吃飽啦 💗">吃飽啦 💗</button>
-          <button class="avia-chip" type="button" data-quick-note="喝杯飲料中 🧋">喝杯飲料中 🧋</button>
-        </div>
-        <input class="field" id="aviaNoteInput" maxlength="60" placeholder="選填：想跟飼養員說的一句話（最多 60 字）">
-        <div class="avia-meal-grid">
-          <button class="avia-meal-btn" data-avia-confirm="breakfast" type="button">我吃早餐了！</button>
-          <button class="avia-meal-btn" data-avia-confirm="lunch" type="button">我吃午餐了！</button>
-          <button class="avia-meal-btn" data-avia-confirm="dinner" type="button">我吃晚餐了！</button>
-        </div>
-        <div class="status" id="aviaConfirmStatus"></div>
-      </section>
+      <!-- 分頁切換列 -->
+      <nav class="avia-tabs" aria-label="管理功能分頁">
+        <button class="avia-tab-btn active" type="button" data-avia-tab="actions">🍚 回報與廣播</button>
+        <button class="avia-tab-btn" type="button" data-avia-tab="affection">🏆 好感度</button>
+        <button class="avia-tab-btn" type="button" data-avia-tab="history">📜 餵食紀錄</button>
+        <button class="avia-tab-btn" type="button" data-avia-tab="settings">🔔 通知設定</button>
+      </nav>
 
-      <section class="panel avia-card">
-        <h2>🔔 推播與桌寵通知（手機 PWA ＋ 電腦桌寵）</h2>
-        <div class="tiny" id="pushStatusText">偵測中…</div>
-        <div class="avia-feedback-btn-row">
-          <button id="pushEnableBtn" type="button">開啟手機推播</button>
-          <button class="secondary" id="pushDisableBtn" type="button" style="display:none">關閉推播</button>
-          <button class="secondary" id="pushTestBtn" type="button">發送測試通知</button>
-        </div>
-        <div class="avia-tip">
-          📱 <b>iPhone / iPad 提示</b>：請先用 Safari 開啟本頁，點底部「分享 → 加入主畫面」，再從主畫面圖示打開並點擊「開啟手機推播」即可收到通知（iOS 16.4+）。
-        </div>
-      </section>
+      <!-- 分頁 1：回報與廣播 -->
+      <div class="avia-tab-pane active" data-avia-pane="actions">
+        <div class="avia-two-col">
+          <section class="panel avia-card">
+            <div class="avia-card-head">
+              <h2>🍚 一鍵回報吃飯</h2>
+              <span class="avia-badge-soft">同步觀眾與桌寵</span>
+            </div>
+            <div class="avia-chip-row">
+              <button class="avia-chip" type="button" data-quick-note="正在吃飯 🍽️">正在吃飯 🍽️</button>
+              <button class="avia-chip" type="button" data-quick-note="吃飽啦 💗">吃飽啦 💗</button>
+              <button class="avia-chip" type="button" data-quick-note="喝杯飲料中 🧋">喝杯飲料中 🧋</button>
+            </div>
+            <input class="field" id="aviaNoteInput" maxlength="60" placeholder="選填：想跟飼養員說的一句話（最多 60 字）">
+            <div class="avia-meal-grid">
+              <button class="avia-meal-btn" data-avia-confirm="breakfast" type="button">我吃早餐了！</button>
+              <button class="avia-meal-btn" data-avia-confirm="lunch" type="button">我吃午餐了！</button>
+              <button class="avia-meal-btn" data-avia-confirm="dinner" type="button">我吃晚餐了！</button>
+            </div>
+            <button class="avia-ghost-btn" id="aviaResetConfirmBtn" type="button">🔄 重設今日用餐確認</button>
+            <div class="status" id="aviaConfirmStatus"></div>
+          </section>
 
-      <section class="panel avia-card">
-        <h2>🌙 勿擾模式與提醒間隔</h2>
-        <div class="avia-pref-row">
-          <span>勿擾模式（開啟後暫停所有提醒推播）</span>
-          <label class="avia-switch">
-            <input type="checkbox" id="dndToggle">
-            <span id="dndLabel">關閉</span>
-          </label>
+          <section class="panel avia-card">
+            <div class="avia-card-head">
+              <h2>📣 廣播給所有飼養員</h2>
+              <span class="avia-badge-soft">不影響用餐狀態</span>
+            </div>
+            <p class="tiny avia-card-desc">單純傳一句話給所有打開網頁、訂閱推播與使用桌寵的飼養員，不會更改今日的用餐確認紀錄。</p>
+            <textarea class="field avia-textarea" id="aviaBroadcastInput" rows="3" maxlength="120" placeholder="想跟所有飼養員說什麼？（最多 120 字）"></textarea>
+            <button class="avia-primary-btn avia-broadcast-btn" id="aviaBroadcastBtn" type="button">📣 發送廣播</button>
+            <div class="status" id="aviaBroadcastStatus"></div>
+          </section>
         </div>
-        <div class="avia-pref-row">
-          <span>未吃飯時彙整提醒間隔</span>
-          <select class="avia-select" id="intervalSelect">
-            <option value="900000">每 15 分鐘</option>
-            <option value="1800000">每 30 分鐘</option>
-            <option value="3600000">每 60 分鐘</option>
-          </select>
+      </div>
+
+      <!-- 分頁 2：好感度排行榜與所有飼養員 -->
+      <div class="avia-tab-pane" data-avia-pane="affection">
+        <div class="avia-two-col">
+          <section class="panel avia-card">
+            <div class="avia-card-head">
+              <h2>🏆 好感度排行榜 Top 10</h2>
+              <span class="avia-badge-soft">只升不降</span>
+            </div>
+            <div class="avia-rank-list" id="aviaLeaderboardList">
+              <div class="tiny">載入中…</div>
+            </div>
+          </section>
+
+          <section class="panel avia-card">
+            <div class="avia-card-head">
+              <h2>💗 所有飼養員好感度</h2>
+              <span class="tiny" id="aviaAffectionSummary"></span>
+            </div>
+            <div class="avia-affection-toolbar">
+              <input class="field avia-search-input" id="aviaAffectionSearch" type="search" placeholder="搜尋暱稱或帳號…">
+              <button class="secondary avia-compact-btn" id="aviaAffectionRefreshBtn" type="button">重新整理</button>
+            </div>
+            <div class="avia-affection-list" id="aviaAffectionList">
+              <div class="tiny">載入中…</div>
+            </div>
+          </section>
         </div>
-        <div class="status" id="prefStatus"></div>
-      </section>
+      </div>
+
+      <!-- 分頁 3：歷史餵食紀錄與留言 -->
+      <div class="avia-tab-pane" data-avia-pane="history">
+        <section class="panel avia-card">
+          <div class="avia-card-head">
+            <h2>📜 歷史餵食紀錄與留言</h2>
+            <span class="tiny" id="aviaFeedSummary"></span>
+          </div>
+          <div class="avia-affection-toolbar">
+            <input class="field avia-search-input" id="aviaFeedSearch" type="search" placeholder="搜尋暱稱、帳號、食物或留言…">
+            <button class="secondary avia-compact-btn" id="aviaFeedRefreshBtn" type="button">重新整理</button>
+          </div>
+          <div class="avia-feed-filter-row">
+            <label class="avia-only-msg-label">
+              <input type="checkbox" id="aviaFeedOnlyMsg">
+              <span>只看有留言的餵食</span>
+            </label>
+          </div>
+          <div class="avia-feed-list" id="aviaFeedHistoryList">
+            <div class="tiny">載入中…</div>
+          </div>
+          <button class="avia-ghost-btn" id="aviaFeedLoadMoreBtn" type="button" style="display:none">載入更多紀錄</button>
+        </section>
+      </div>
+
+      <!-- 分頁 4：通知與偏好設定 -->
+      <div class="avia-tab-pane" data-avia-pane="settings">
+        <div class="avia-two-col">
+          <section class="panel avia-card">
+            <div class="avia-card-head">
+              <h2>🔔 推播與桌寵通知</h2>
+              <span class="avia-badge-soft">手機 PWA ＋ 桌寵</span>
+            </div>
+            <div class="avia-push-status-box" id="pushStatusText">偵測中…</div>
+            <div class="avia-feedback-btn-row">
+              <button class="avia-primary-btn avia-flex-btn" id="pushEnableBtn" type="button">開啟手機推播</button>
+              <button class="secondary avia-flex-btn" id="pushDisableBtn" type="button" style="display:none">關閉推播</button>
+              <button class="secondary avia-flex-btn" id="pushTestBtn" type="button">發送測試通知</button>
+            </div>
+            <div class="avia-tip">
+              📱 <b>iPhone / iPad 小提醒</b>：請先用 Safari 開啟本頁，點底部「分享 → 加入主畫面」，再從主畫面圖示打開並點擊「開啟手機推播」即可收到通知（iOS 16.4+）。
+            </div>
+          </section>
+
+          <section class="panel avia-card">
+            <div class="avia-card-head">
+              <h2>🌙 勿擾模式與提醒間隔</h2>
+              <span class="avia-badge-soft">即時儲存</span>
+            </div>
+            <div class="avia-pref-row">
+              <div>
+                <div class="avia-pref-title">勿擾模式</div>
+                <div class="tiny">開啟後暫停所有提醒推播</div>
+              </div>
+              <label class="avia-toggle-pill">
+                <input type="checkbox" id="dndToggle">
+                <span class="avia-toggle-track"></span>
+                <span class="avia-toggle-text" id="dndLabel">關閉</span>
+              </label>
+            </div>
+            <div class="avia-pref-row">
+              <div>
+                <div class="avia-pref-title">觀眾餵食立即推播</div>
+                <div class="tiny">確認吃過後自動停止（60 秒節流）</div>
+              </div>
+              <label class="avia-toggle-pill">
+                <input type="checkbox" id="notifyOnFeedToggle">
+                <span class="avia-toggle-track"></span>
+                <span class="avia-toggle-text" id="notifyOnFeedLabel">已開啟</span>
+              </label>
+            </div>
+            <div class="avia-pref-row">
+              <div>
+                <div class="avia-pref-title">彙整提醒間隔</div>
+                <div class="tiny">尚未吃飯時多久提醒一次</div>
+              </div>
+              <select class="avia-select" id="intervalSelect">
+                <option value="900000">每 15 分鐘</option>
+                <option value="1800000">每 30 分鐘</option>
+                <option value="3600000">每 60 分鐘</option>
+              </select>
+            </div>
+            <div class="status" id="prefStatus"></div>
+          </section>
+        </div>
+      </div>
     </div>
   </main>
 

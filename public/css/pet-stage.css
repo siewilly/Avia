@@ -1,7 +1,7 @@
 .pet-stage-card {
-  margin-top: 16px;
-  padding: 16px 18px 18px;
-  background: linear-gradient(180deg, #fff, #fff4f8);
+  margin-top: 18px;
+  padding: 18px 20px 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, #fff2f7 100%);
 }
 
 .pet-stage-top {
@@ -9,23 +9,29 @@
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .pet-stage-hint {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: #fff2f7;
+  border: 1px solid #f3cedd;
+  font-size: 12px;
   font-weight: 700;
-  color: #b65e80;
+  color: #ad4f75;
 }
 
 .pet-quota-badge {
   display: inline-block;
-  padding: 4px 11px;
+  padding: 5px 12px;
   border-radius: 99px;
-  background: #ffe9f1;
-  border: 1px solid #f4cad9;
-  color: #8c5268;
+  background: #ffe8f1;
+  border: 1px solid #f3c4d6;
+  color: #8b4762;
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -33,11 +39,12 @@
 
 .pet-stage-viewport {
   position: relative;
-  height: 250px;
-  border-radius: 20px;
+  height: 256px;
+  border-radius: 22px;
   overflow: hidden;
-  border: 1px solid var(--line);
-  background: radial-gradient(circle at 50% 62%, #fff 0 28%, #fae0ea 82%);
+  border: 1.5px solid #f2d5e1;
+  background: radial-gradient(circle at 50% 60%, #ffffff 0 26%, #fce3ed 68%, #f8d4e3 100%);
+  box-shadow: inset 0 2px 14px rgba(214, 112, 152, 0.12);
   touch-action: none;
 }
 
@@ -134,39 +141,42 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 11px;
+  padding: 5px 12px;
   border-radius: 99px;
-  border: 1px solid #f0bfd2;
+  border: 1.5px solid #f0bfd2;
   background: #fff;
-  color: #a64d72;
+  color: #a6466e;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 8px #8b657214;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  box-shadow: 0 2px 8px rgba(139, 101, 114, 0.08);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
-.notify-optin-btn:hover {
+.notify-optin-btn:hover:not(:disabled) {
   background: #fff2f7;
   border-color: #e493b2;
+  box-shadow: 0 4px 12px rgba(214, 112, 152, 0.16);
 }
 
 .notify-optin-btn.enabled {
-  background: #e9f8f0;
-  border-color: #9ed9ba;
-  color: #26784f;
+  background: linear-gradient(135deg, #e9f9f0, #d8f3e4);
+  border-color: #93d5b2;
+  color: #216e47;
+  box-shadow: none;
 }
 
 .avia-feedback-banner {
-  margin-top: 10px;
-  padding: 9px 14px;
-  border-radius: 14px;
-  background: #fff0f5;
-  border: 1px solid #f2c4d6;
-  color: #8b4761;
+  margin-top: 12px;
+  padding: 10px 16px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #fff0f6, #fff8fb);
+  border: 1.5px solid #f2c0d4;
+  color: #873d5c;
   font-size: 13px;
   font-weight: 700;
   text-align: center;
+  box-shadow: 0 4px 14px rgba(214, 112, 152, 0.1);
 }
 
 .avia-feedback-banner.pulse {

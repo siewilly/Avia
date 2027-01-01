@@ -1,8 +1,16 @@
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 self.addEventListener('push', (event) => {
   let payload = {
-    title: '🍚 Avia，該吃飯囉！',
-    body: '記得照顧自己，點進來回報吃飯狀態 💗',
-    url: '/avia/',
+    title: '🍚 Avia 通知',
+    body: '點進來看看最新消息 💗',
+    url: '/',
   };
 
   if (event.data) {
@@ -17,16 +25,50 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(payload.title, {
       body: payload.body,
       icon: '/obs/assets/happy_01.png',
-      badge: '/obs/assets/idle_01.png',
+      badge: '/obs/assets/happy_01.png',
       vibrate: [160, 80, 160],
-      data: { url: payload.url || '/avia/' },
+      tag: payload.tag || 'avia-notify',
+      renotify: true,
+      data: { url: payload.url || '/' },
     })
+  );
+});
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        let sub = event.newSubscription;
+        if (!sub) {
+          let options = event.oldSubscription?.options;
+          if (!options?.applicationServerKey) {
+            const keyRes = await fetch('/api/push/vapid-public-key');
+            const { publicKey } = await keyRes.json();
+            if (!publicKey) return;
+            const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
+            const base64 = (publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const raw = atob(base64);
+            const key = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i += 1) key[i] = raw.charCodeAt(i);
+            options = { userVisibleOnly: true, applicationServerKey: key };
+          }
+          sub = await self.registration.pushManager.subscribe(options);
+        }
+        await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: sub.toJSON(), deviceLabel: 'SW resubscribe' }),
+        });
+      } catch {
+        // Ignore background resubscribe failure
+      }
+    })()
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || '/avia/';
+  const targetUrl = event.notification.data?.url || '/';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {

@@ -8,6 +8,10 @@ Avia VTuber 互動餵食網站與跨平台桌面鼠兔桌寵。讓大家在三�
 
 以下只介紹大家最常用到的 **「網頁版」** 與 **「電腦桌寵版」**，照著步驟做就可以直接玩！
 
+> **想看更完整的分角色圖文步驟？**
+> - 👉 **[📘 觀眾（使用者）新手教學完整版](docs/USER_GUIDE.md)**
+> - 👉 **[📗 Avia（管理員）新手教學完整版](docs/ADMIN_GUIDE.md)**
+
 ### 🌐 一、網頁版怎麼用？
 
 #### 1. 觀眾（飼養員）怎麼玩？
@@ -147,6 +151,7 @@ npm run list-admins
 │   └── set-admin.mjs         # 手動授予／移除／查詢管理員帳號 CLI
 ├── server/                   # 零依賴 Node.js + SQLite + SSE + Web Push 後端
 ├── public/                   # 觀眾首頁、/auth/、/avia/、/obs/、PWA manifest & sw.js
+├── docs/                     # 觀眾與管理員的新手使用說明（USER_GUIDE.md / ADMIN_GUIDE.md）
 ├── desktop/                  # 完全獨立的跨平台 Electron 桌面桌寵（內含 assets/，可單獨下載）
 └── tests/
     └── smoke.test.mjs        # 自動化整合測試（17 項）

@@ -128,20 +128,36 @@ export function initSchema(db) {
 
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      admin_id INTEGER NOT NULL,
+      role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'viewer')),
+      admin_id INTEGER,
+      user_id INTEGER,
       endpoint TEXT NOT NULL UNIQUE,
       p256dh TEXT NOT NULL,
       auth TEXT NOT NULL,
       device_label TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL,
       last_used_at INTEGER NOT NULL,
+      FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_broadcasts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      admin_id INTEGER NOT NULL,
+      admin_nickname TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
       FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE
     );
+
+    CREATE INDEX IF NOT EXISTS idx_admin_broadcasts_created_at
+      ON admin_broadcasts (created_at DESC, id DESC);
 
     CREATE TABLE IF NOT EXISTS owner_preferences (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       dnd_enabled INTEGER NOT NULL DEFAULT 0 CHECK (dnd_enabled IN (0, 1)),
       reminder_interval_ms INTEGER NOT NULL DEFAULT 900000,
+      notify_on_feed INTEGER NOT NULL DEFAULT 1 CHECK (notify_on_feed IN (0, 1)),
       updated_at INTEGER NOT NULL
     );
 
@@ -166,24 +182,44 @@ export function initSchema(db) {
     db.exec("ALTER TABLE meal_confirmations ADD COLUMN note TEXT NOT NULL DEFAULT ''");
   }
 
-  // Safe migration if push_subscriptions still references legacy admins table
+  // Safe migration for existing databases missing owner_preferences.notify_on_feed
+  const prefCols = db.prepare('PRAGMA table_info(owner_preferences)').all();
+  if (!prefCols.some((col) => col.name === 'notify_on_feed')) {
+    db.exec('ALTER TABLE owner_preferences ADD COLUMN notify_on_feed INTEGER NOT NULL DEFAULT 1');
+  }
+
+  // Safe migration if push_subscriptions still references legacy admins table or lacks role column
+  const pushCols = db.prepare('PRAGMA table_info(push_subscriptions)').all();
   const pushFks = db.prepare('PRAGMA foreign_key_list(push_subscriptions)').all();
-  if (pushFks.some((fk) => fk.table === 'admins')) {
+  const needsRoleMigration = !pushCols.some((col) => col.name === 'role');
+  const needsFkMigration = pushFks.some((fk) => fk.table === 'admins');
+
+  if (needsRoleMigration || needsFkMigration) {
     db.exec('PRAGMA foreign_keys = OFF;');
     try {
       db.exec(`
-        DROP TABLE push_subscriptions;
+        ALTER TABLE push_subscriptions RENAME TO push_subscriptions_old;
         CREATE TABLE push_subscriptions (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
-          admin_id INTEGER NOT NULL,
+          role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'viewer')),
+          admin_id INTEGER,
+          user_id INTEGER,
           endpoint TEXT NOT NULL UNIQUE,
           p256dh TEXT NOT NULL,
           auth TEXT NOT NULL,
           device_label TEXT NOT NULL DEFAULT '',
           created_at INTEGER NOT NULL,
           last_used_at INTEGER NOT NULL,
-          FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE
+          FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
         );
+        INSERT INTO push_subscriptions (
+          role, admin_id, user_id, endpoint, p256dh, auth, device_label, created_at, last_used_at
+        )
+        SELECT
+          'admin', admin_id, admin_id, endpoint, p256dh, auth, device_label, created_at, last_used_at
+        FROM push_subscriptions_old;
+        DROP TABLE push_subscriptions_old;
       `);
     } finally {
       db.exec('PRAGMA foreign_keys = ON;');
