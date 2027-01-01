@@ -17,6 +17,7 @@ export function createReminderScheduler({
   fetchImpl = fetch,
   nowFn = () => Date.now(),
   intervalMs = 60000,
+  isAnytimeFeedEnabled = () => false,
 }) {
   let timerId = null;
 
@@ -44,7 +45,11 @@ export function createReminderScheduler({
 
   async function evaluateAndNotify() {
     const now = nowFn();
-    const meal = getActiveMeal(now);
+    const meal =
+      getActiveMeal(now) ||
+      (isAnytimeFeedEnabled()
+        ? { id: 'dinner', label: '晚餐（預覽測試）', rangeLabel: '預覽全天開放' }
+        : null);
     if (!meal) return { notified: false, reason: 'outside_meal_hours' };
 
     const prefs = getOwnerPreferences(db);
@@ -90,17 +95,19 @@ export function createReminderScheduler({
   async function sendTestPush() {
     const payload = {
       title: '💗 Avia 提醒測試成功！',
-      body: '手機推播已正常連線，用餐時間與觀眾提醒都會準時送到這裡。',
+      body: '手機推播與桌寵通知皆已正常連線，用餐時間與觀眾提醒都會準時送到這裡。',
       url: '/avia/',
       createdAt: nowFn(),
     };
-    eventBus.broadcast(['desktop'], 'meal_reminder', {
+    const desktopNotified = eventBus.clientCount('desktop');
+    eventBus.broadcast(['obs', 'desktop'], 'meal_reminder', {
       ...payload,
       mealId: null,
       mealLabel: '測試',
       isTest: true,
     });
-    return broadcastWebPush(payload);
+    const pushResult = await broadcastWebPush(payload);
+    return { ...pushResult, desktopNotified };
   }
 
   function start() {

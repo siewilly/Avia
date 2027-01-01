@@ -122,9 +122,15 @@
       <span>開機時自動啟動桌寵</span>
     </label>
 
-    <div style="margin-top: 12px;">
-      <button id="saveBtn" class="btn row-gap" type="button">儲存設定</button>
+    <label class="check-row">
+      <input id="desktopNotifications" type="checkbox" />
+      <span>開啟桌面系統通知（桌寵提醒彈窗）</span>
+    </label>
+
+    <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px;">
+      <button id="saveBtn" class="btn" type="button">儲存設定</button>
       <button id="reconnectBtn" class="btn secondary" type="button">重新連線</button>
+      <button id="testDesktopNotifBtn" class="btn secondary" type="button">🔔 測試桌面通知</button>
     </div>
     <div id="saveStatus" class="status"></div>
   </section>
@@ -132,8 +138,13 @@
   <section id="ownerCard" class="card hidden">
     <label class="field">Avia 主播端登入（吃飯提醒與一鍵回報）</label>
 
+    <label class="check-row" style="margin-bottom: 10px;">
+      <input id="notifyOnFeed" type="checkbox" />
+      <span>觀眾餵食時也跳桌面系統通知（60 秒節流）</span>
+    </label>
+
     <div id="adminLoginArea">
-      <input id="adminEmail" type="email" placeholder="管理員 Email" />
+      <input id="adminUsername" type="text" placeholder="已授權的管理員帳號" />
       <input id="adminPassword" type="password" placeholder="管理員密碼" />
       <button id="adminLoginBtn" class="btn" type="button">登入主播帳號</button>
     </div>

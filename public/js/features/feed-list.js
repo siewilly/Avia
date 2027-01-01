@@ -4,10 +4,8 @@ import { formatTaipeiTime } from '../core/time.js';
 
 export function createFeedList({ limit = RECENT_FEED_LIMIT } = {}) {
   const publicListEl = $('publicList');
-  const adminListEl = $('adminFeedList');
   let entries = [];
   let latestHtml = '等待大家來餵鼠兔…';
-  let adminVisible = false;
 
   function renderHtml() {
     latestHtml = entries.length
@@ -28,16 +26,6 @@ export function createFeedList({ limit = RECENT_FEED_LIMIT } = {}) {
       : '等待大家來餵鼠兔…';
 
     publicListEl.innerHTML = latestHtml;
-    if (adminVisible && adminListEl) {
-      adminListEl.innerHTML = latestHtml;
-    }
-  }
-
-  function syncToAdmin(isAdmin) {
-    adminVisible = Boolean(isAdmin);
-    if (adminVisible && adminListEl) {
-      adminListEl.innerHTML = latestHtml;
-    }
   }
 
   function setEntries(nextEntries) {
@@ -57,15 +45,11 @@ export function createFeedList({ limit = RECENT_FEED_LIMIT } = {}) {
   function renderError(message) {
     latestHtml = `餵食紀錄讀取失敗：${escapeHtml(message)}`;
     publicListEl.textContent = `餵食紀錄讀取失敗：${message}`;
-    if (adminVisible && adminListEl) {
-      adminListEl.textContent = `餵食紀錄讀取失敗：${message}`;
-    }
   }
 
   return {
     setEntries,
     prependEntry,
     renderError,
-    syncToAdmin,
   };
 }

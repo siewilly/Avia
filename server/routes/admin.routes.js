@@ -1,12 +1,6 @@
 import { MEAL_BY_ID } from '../config/domain.config.js';
-import { isSecureRequest, readJsonBody } from '../http/request.js';
+import { getClientIp, isSecureRequest, readJsonBody } from '../http/request.js';
 import { sendJson } from '../http/response.js';
-import {
-  createAdminSession,
-  deleteAdminSession,
-  findAdminByEmail,
-  findSessionAdmin,
-} from '../repositories/admin.repo.js';
 import {
   confirmMeal,
   getDayConfirmations,
@@ -19,24 +13,49 @@ import {
   updateOwnerPreferences,
   upsertPushSubscription,
 } from '../repositories/reminder.repo.js';
+import {
+  clearFailedLogins,
+  countRecentFailedLogins,
+  createUserSession,
+  deleteUserSession,
+  findUserByUsername,
+  recordFailedLogin,
+  updateLastLogin,
+} from '../repositories/user.repo.js';
 import { buildSetCookie, parseCookies } from '../security/cookies.js';
-import { verifyPassword } from '../security/crypto.js';
+import { hashIp, verifyPassword } from '../security/crypto.js';
+import { getAuthenticatedUser } from '../security/user-session.js';
 import { getTaipeiDayKey } from '../utils/time.js';
 
-export function createAdminRoutes({ db, config, eventBus, integrations, vapid, reminderScheduler, nowFn }) {
-  function getAuthenticatedAdmin(req, now) {
-    const cookies = parseCookies(req.headers.cookie);
-    const rawToken = cookies[config.ADMIN_COOKIE_NAME];
-    return findSessionAdmin(db, rawToken, now);
+export function createAdminRoutes({
+  db,
+  config,
+  secret,
+  eventBus,
+  integrations,
+  vapid,
+  reminderScheduler,
+  nowFn,
+}) {
+  function getSessionUser(req, now) {
+    return getAuthenticatedUser(req, {
+      db,
+      cookieName: config.USER_COOKIE_NAME,
+      now,
+    });
   }
 
   function requireAdmin(req, res, now) {
-    const admin = getAuthenticatedAdmin(req, now);
-    if (!admin) {
+    const user = getSessionUser(req, now);
+    if (!user) {
       sendJson(res, 401, { error: '請先登入管理員帳號', code: 'UNAUTHORIZED' });
       return null;
     }
-    return admin;
+    if (!user.isAdmin) {
+      sendJson(res, 403, { error: '此帳號沒有管理員權限', code: 'FORBIDDEN' });
+      return null;
+    }
+    return user;
   }
 
   return {
@@ -45,64 +64,92 @@ export function createAdminRoutes({ db, config, eventBus, integrations, vapid, r
     },
 
     'GET /api/admin/me': (req, res) => {
-      const admin = getAuthenticatedAdmin(req, nowFn());
-      if (!admin) {
-        sendJson(res, 200, { authenticated: false, admin: null });
+      const user = getSessionUser(req, nowFn());
+      if (!user || !user.isAdmin) {
+        sendJson(res, 200, { authenticated: false, admin: null, user: user || null });
         return;
       }
       sendJson(res, 200, {
         authenticated: true,
-        admin: { id: admin.id, email: admin.email },
+        admin: { id: user.id, username: user.username, nickname: user.nickname },
+        user,
       });
     },
 
     'POST /api/admin/login': async (req, res) => {
       const now = nowFn();
       const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
-      const email = String(body.email ?? '').trim().toLowerCase();
+      const username = String(body.username ?? body.email ?? '').trim();
       const password = String(body.password ?? '');
+      const ipHash = hashIp(getClientIp(req, config.TRUST_PROXY), secret);
 
-      if (!email || !password) {
-        sendJson(res, 400, { error: '請輸入管理員 Email 與密碼', code: 'MISSING_CREDENTIALS' });
+      if (!username || !password) {
+        sendJson(res, 400, { error: '請輸入管理員帳號與密碼', code: 'MISSING_CREDENTIALS' });
         return;
       }
 
-      const admin = findAdminByEmail(db, email);
-      if (!admin || !verifyPassword(password, admin.passwordHash)) {
-        sendJson(res, 401, { error: '登入失敗，請確認帳密', code: 'INVALID_CREDENTIALS' });
+      const failCount = countRecentFailedLogins(db, {
+        ipHash,
+        username,
+        sinceMs: now - config.LOGIN_WINDOW_MS,
+      });
+      if (failCount >= config.LOGIN_MAX_FAILS_PER_WINDOW) {
+        sendJson(res, 429, {
+          error: '登入失敗次數過多，請稍候 10 分鐘再試',
+          code: 'LOGIN_LOCKED',
+        });
         return;
       }
 
-      const session = createAdminSession(db, {
-        adminId: admin.id,
-        ttlMs: config.ADMIN_SESSION_TTL_MS,
+      const account = findUserByUsername(db, username);
+      if (!account || !verifyPassword(password, account.passwordHash)) {
+        recordFailedLogin(db, { ipHash, username, now });
+        sendJson(res, 401, { error: '帳號或密碼錯誤', code: 'INVALID_CREDENTIALS' });
+        return;
+      }
+
+      if (!account.isAdmin) {
+        sendJson(res, 403, {
+          error: '此帳號尚未被授予管理員權限，請由伺服器端手動授權',
+          code: 'NOT_ADMIN',
+        });
+        return;
+      }
+
+      clearFailedLogins(db, { ipHash, username });
+      updateLastLogin(db, { userId: account.id, now });
+
+      const session = createUserSession(db, {
+        userId: account.id,
+        ttlMs: config.USER_SESSION_TTL_MS,
         now,
       });
 
-      const cookie = buildSetCookie(config.ADMIN_COOKIE_NAME, session.rawToken, {
-        maxAgeSec: Math.floor(config.ADMIN_SESSION_TTL_MS / 1000),
+      const cookie = buildSetCookie(config.USER_COOKIE_NAME, session.rawToken, {
+        maxAgeSec: Math.floor(config.USER_SESSION_TTL_MS / 1000),
         httpOnly: true,
         sameSite: 'Lax',
         path: '/',
         secure: isSecureRequest(req, config.TRUST_PROXY),
       });
 
+      const admin = { id: account.id, username: account.username, nickname: account.nickname };
       sendJson(
         res,
         200,
-        { authenticated: true, admin: { id: admin.id, email: admin.email } },
+        { authenticated: true, admin, user: { ...admin, isAdmin: true } },
         { 'Set-Cookie': cookie }
       );
     },
 
     'POST /api/admin/logout': (req, res) => {
       const cookies = parseCookies(req.headers.cookie);
-      const rawToken = cookies[config.ADMIN_COOKIE_NAME];
+      const rawToken = cookies[config.USER_COOKIE_NAME];
       if (rawToken) {
-        deleteAdminSession(db, rawToken);
+        deleteUserSession(db, rawToken);
       }
 
-      const clearCookie = buildSetCookie(config.ADMIN_COOKIE_NAME, '', {
+      const clearCookie = buildSetCookie(config.USER_COOKIE_NAME, '', {
         maxAgeSec: 0,
         httpOnly: true,
         sameSite: 'Lax',

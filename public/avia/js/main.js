@@ -11,7 +11,8 @@ const MEAL_LABELS = {
 
 const loginCard = $('aviaLoginCard');
 const mainArea = $('aviaMainArea');
-const emailInput = $('aviaEmail');
+const backHomeLink = $('aviaBackHomeLink');
+const usernameInput = $('aviaUsername');
 const passwordInput = $('aviaPassword');
 const loginBtn = $('aviaLoginBtn');
 const loginStatus = $('aviaLoginStatus');
@@ -105,15 +106,22 @@ async function loadDashboard() {
 function showLoggedIn(admin) {
   loginCard.style.display = 'none';
   mainArea.style.display = 'flex';
-  accountPill.textContent = `💗 ${admin?.email || '管理員已登入'}`;
+  if (backHomeLink) backHomeLink.style.display = 'none';
+  accountPill.textContent = admin?.username
+    ? `💗 @${admin.username}（${admin.nickname || '管理員'}）`
+    : '💗 管理員已登入';
   loadDashboard().catch((err) => {
     confirmStatus.textContent = `資料載入失敗：${err.message}`;
   });
 }
 
-function showLogin() {
+function showLogin(nonAdminUser = null) {
   loginCard.style.display = 'block';
   mainArea.style.display = 'none';
+  if (backHomeLink) backHomeLink.style.display = '';
+  if (nonAdminUser?.username) {
+    loginStatus.textContent = `目前登入的帳號 @${nonAdminUser.username} 尚未取得管理員權限，請由伺服器端手動授權，或切換其他管理員帳號登入。`;
+  }
 }
 
 async function handleLogin() {
@@ -121,12 +129,12 @@ async function handleLogin() {
   loginBtn.disabled = true;
   loginStatus.textContent = '登入中…';
   try {
-    const res = await loginAdmin(emailInput.value.trim(), passwordInput.value);
+    const res = await loginAdmin(usernameInput.value.trim(), passwordInput.value);
     passwordInput.value = '';
     loginStatus.textContent = '';
     showLoggedIn(res.admin);
   } catch (err) {
-    loginStatus.textContent = err.message || '登入失敗，請確認帳密';
+    loginStatus.textContent = err.message || '登入失敗，請確認帳號密碼與管理員權限';
   } finally {
     loginBtn.disabled = false;
   }
@@ -222,10 +230,11 @@ pushTestBtn.addEventListener('click', async () => {
     const res = await apiPost('/api/admin/push/test');
     const sent = res.result?.sent ?? 0;
     const total = res.result?.total ?? 0;
+    const desktopNotified = res.result?.desktopNotified ?? 0;
     pushStatusText.textContent =
       total === 0
-        ? '已發送測試事件給桌面桌寵；若要測試手機推播請先按「開啟手機推播」'
-        : `已發送測試通知（成功 ${sent}/${total} 台裝置）`;
+        ? `已發送測試通知（已連線桌寵：${desktopNotified} 台；手機推播尚未開啟）`
+        : `已發送測試通知（已連線桌寵：${desktopNotified} 台；手機推播成功 ${sent}/${total} 台）`;
   } catch (err) {
     pushStatusText.textContent = `測試通知失敗：${err.message}`;
   } finally {
@@ -253,6 +262,6 @@ intervalSelect.addEventListener('change', savePreferences);
 fetchAdminSession()
   .then((data) => {
     if (data.authenticated) showLoggedIn(data.admin);
-    else showLogin();
+    else showLogin(data.user || null);
   })
   .catch(() => showLogin());

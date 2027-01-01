@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server/app.js';
 import { encryptWebPushPayload } from '../server/push/web-push.js';
-import { upsertAdmin } from '../server/repositories/admin.repo.js';
+import { setUserAdminRole } from '../server/repositories/user.repo.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -228,7 +228,10 @@ try {
   assert.equal(previewOff.status, 404);
   const intOff = await fetch(`${baseUrl}/api/integrations/pet`, { method: 'POST' });
   assert.equal(intOff.status, 404);
-  console.log(`PASS 5: ${new Set(staticRoutes).size} static routes, 301 redirects (/obs, /auth), 405, and optional endpoints disabled by default`);
+  const homeHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  assert.equal(homeHtml.includes('id="adminToggle"'), false, 'Homepage must not have adminToggle button');
+  assert.equal(homeHtml.includes('id="adminPanel"'), false, 'Homepage must not have inline adminPanel');
+  console.log(`PASS 5: ${new Set(staticRoutes).size} static routes, 301 redirects (/obs, /auth), 405, no homepage admin UI, and optional endpoints disabled by default`);
 
   // Unauthenticated access checks
   const unauthQuota = await (await fetch(`${baseUrl}/api/quota`)).json();
@@ -397,7 +400,7 @@ try {
   assert.equal((await p21.json()).code, 'PET_QUOTA_EXHAUSTED');
   console.log('PASS 10: Pet 10s cooldown + 20/day cap + SSE pet event');
 
-  // Admin auth + meal confirmations + SSE meal_confirmed
+  // Admin role assigned manually on registered user accounts + meal confirmations + SSE meal_confirmed
   const unauthConfirm = await fetch(`${baseUrl}/api/admin/confirmations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -405,14 +408,35 @@ try {
   });
   assert.equal(unauthConfirm.status, 401);
 
-  upsertAdmin(db, { email: 'admin@example.com', password: 'secret-password-123', now: mockNow });
+  // Regular registered user cannot access admin endpoints or login to /api/admin/login
+  const nonAdminConfirm = await fetch(`${baseUrl}/api/admin/confirmations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: u1Cookie },
+    body: JSON.stringify({ mealId: 'dinner' }),
+  });
+  assert.equal(nonAdminConfirm.status, 403);
+  assert.equal((await nonAdminConfirm.json()).code, 'FORBIDDEN');
+
+  const nonAdminLogin = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'user_one', password: 'password1' }),
+  });
+  assert.equal(nonAdminLogin.status, 403);
+  assert.equal((await nonAdminLogin.json()).code, 'NOT_ADMIN');
+
+  // Grant admin manually on server side to registered user_one
+  setUserAdminRole(db, { username: 'user_one', isAdmin: true });
+  const meAfterGrant = await (await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: u1Cookie } })).json();
+  assert.equal(meAfterGrant.user.isAdmin, true);
+
   const okAdminLogin = await fetch(`${baseUrl}/api/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@example.com', password: 'secret-password-123' }),
+    body: JSON.stringify({ username: 'user_one', password: 'password1' }),
   });
   assert.equal(okAdminLogin.status, 200);
-  const adminCookie = `avia_admin_sid=${extractCookieValue(okAdminLogin, 'avia_admin_sid').value}`;
+  const adminCookie = `avia_user_sid=${extractCookieValue(okAdminLogin, 'avia_user_sid').value}`;
 
   const confirmRes = await fetch(`${baseUrl}/api/admin/confirmations`, {
     method: 'POST',
@@ -421,6 +445,15 @@ try {
   });
   assert.equal(confirmRes.status, 200);
   await waitForEvent(sseObs.events, 'meal_confirmed');
+
+  // Revoking admin immediately blocks existing session
+  setUserAdminRole(db, { username: 'user_one', isAdmin: false });
+  const revokedConfirm = await fetch(`${baseUrl}/api/admin/confirmations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+    body: JSON.stringify({ mealId: 'lunch' }),
+  });
+  assert.equal(revokedConfirm.status, 403);
 
   const logoutAdminRes = await fetch(`${baseUrl}/api/admin/logout`, {
     method: 'POST',
@@ -433,7 +466,7 @@ try {
     body: JSON.stringify({ mealId: 'lunch' }),
   });
   assert.equal(afterLogoutConfirm.status, 401);
-  console.log('PASS 11: Admin auth, meal confirmation, SSE broadcast, and logout');
+  console.log('PASS 11: Registered user manual admin grant/revoke, login, meal confirmation, SSE broadcast, and logout');
 } finally {
   sseObs.close();
   await close();
@@ -466,7 +499,7 @@ try {
     });
     assert.equal(blocked.status, 400);
 
-    // Enable anytime toggle -> can feed at 15:00, cooldown still enforced
+    // Enable anytime toggle -> unlimited feeds at 15:00 with no cooldown or quota cap
     const onRes = await fetch(`${pUrl}/api/preview/anytime`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -475,19 +508,17 @@ try {
     assert.equal(onRes.status, 200);
     assert.equal((await onRes.json()).anytimeFeed, true);
 
-    const feedOk = await fetch(`${pUrl}/api/feeds`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ food: '胡蘿蔔' }),
-    });
-    assert.equal(feedOk.status, 201);
-
-    const feedCd = await fetch(`${pUrl}/api/feeds`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ food: '胡蘿蔔' }),
-    });
-    assert.equal(feedCd.status, 429);
+    for (let i = 0; i < 5; i += 1) {
+      const feedOk = await fetch(`${pUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ food: '胡蘿蔔' }),
+      });
+      assert.equal(feedOk.status, 201);
+      const feedData = await feedOk.json();
+      assert.equal(feedData.feedQuota.unlimited, true);
+      assert.equal(feedData.feedQuota.canFeed, true);
+    }
 
     // Disable again -> back to 400 outside meal hours
     await fetch(`${pUrl}/api/preview/anytime`, {
@@ -502,7 +533,7 @@ try {
       body: JSON.stringify({ food: '胡蘿蔔' }),
     });
     assert.equal(blockedAgain.status, 400);
-    console.log('PASS 12: PREVIEW_MODE anytime toggle enables off-hours testing with cooldown intact');
+    console.log('PASS 12: PREVIEW_MODE anytime toggle enables unlimited off-hours feeding with no cooldown');
   } finally {
     await pApp.close();
   }
@@ -825,15 +856,21 @@ try {
     assert.equal(encrypted.readUInt32BE(16), 4096);
     assert.equal(encrypted.readUInt8(20), 65);
 
-    // Admin login + settings + push subscription
-    upsertAdmin(wApp.db, { email: 'avia@example.com', password: 'avia-password-123', now: pushNow });
+    // Register owner user, grant admin role manually, login + settings + push subscription
+    const ownerReg = await fetch(`${wUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'avia_owner', nickname: 'Avia主播', password: 'avia-password-123' }),
+    });
+    assert.equal(ownerReg.status, 201);
+    setUserAdminRole(wApp.db, { username: 'avia_owner', isAdmin: true });
     const adminLogin = await fetch(`${wUrl}/api/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'avia@example.com', password: 'avia-password-123' }),
+      body: JSON.stringify({ username: 'avia_owner', password: 'avia-password-123' }),
     });
     assert.equal(adminLogin.status, 200);
-    const adminCookie = `avia_admin_sid=${extractCookieValue(adminLogin, 'avia_admin_sid').value}`;
+    const adminCookie = `avia_user_sid=${extractCookieValue(adminLogin, 'avia_user_sid').value}`;
 
     const setPrefs = await (
       await fetch(`${wUrl}/api/admin/reminder-settings`, {
@@ -919,6 +956,8 @@ try {
       })
     ).json();
     assert.equal(testRes.result.removed, 1);
+    assert.equal(testRes.result.desktopNotified, 1);
+    await waitForEvent(wObsSse.events, 'meal_reminder');
     const afterClean = await (
       await fetch(`${wUrl}/api/admin/reminder-settings`, { headers: { Cookie: adminCookie } })
     ).json();
@@ -930,6 +969,47 @@ try {
     wPubSse.close();
     wObsSse.close();
     await wApp.close();
+  }
+}
+
+// 17. PREVIEW_MODE off-hours meal_reminder broadcasts to desktop SSE channel
+{
+  const offHoursNow = Date.parse('2027-01-02T00:49:00+08:00');
+  const prApp = createApp({
+    configOverrides: { DB_PATH: ':memory:', HOST: '127.0.0.1', PORT: 0, PREVIEW_MODE: true },
+    secret: 'test-secret-key-for-preview-reminder-01234',
+    nowFn: () => offHoursNow,
+    enableScheduler: false,
+  });
+  await new Promise((resolve) => prApp.server.listen(0, '127.0.0.1', resolve));
+  const prUrl = `http://127.0.0.1:${prApp.server.address().port}`;
+  const prDeskSse = collectSseEvents(`${prUrl}/api/events/stream?channel=desktop`);
+  try {
+    await prDeskSse.ready;
+    await fetch(`${prUrl}/api/preview/anytime`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true }),
+    });
+    const reg = await fetch(`${prUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'night_fan', nickname: '夜貓飼養員', password: 'password1' }),
+    });
+    const cookie = `avia_user_sid=${extractCookieValue(reg, 'avia_user_sid').value}`;
+    const feedRes = await fetch(`${prUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ food: '小點心', message: '宵夜測試提醒！' }),
+    });
+    assert.equal(feedRes.status, 201);
+    const ev = await waitForEvent(prDeskSse.events, 'meal_reminder');
+    assert.equal(ev.data.mealId, 'dinner');
+    assert.equal(ev.data.feedCount, 1);
+    console.log('PASS 17: PREVIEW_MODE off-hours feed triggers meal_reminder on desktop SSE channel');
+  } finally {
+    prDeskSse.close();
+    await prApp.close();
   }
 }
 

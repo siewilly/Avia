@@ -1,53 +1,68 @@
-# Avia Desktop Pet（Windows / Linux 跨平台桌寵）
+# Avia Desktop Pet（獨立桌寵，Windows / Linux）
 
-支援**雙模式**切換的透明桌面寵物，直接共用主專案 `../public/obs/assets/` 的 35 張動作圖與提示音效（不重複複製圖檔），並與網站後端透過 SSE 即時連線。
-
-- **觀眾端（`viewer`）**：即時顯示餵食動畫、摸摸愛心、升級慶祝氣泡，以及 Avia 回報「我去吃飯囉！」時的開心回饋氣泡。
-- **Avia 主播端（`owner`）**：除了上述互動外，於用餐時間收到聚合後的吃飯提醒（系統原生通知＋氣泡），可直接在桌面點擊 **「✅ 我去吃飯了！」** 一鍵回報並同步停止所有提醒，也可切換勿擾模式（DND）。
-
-> **主網站伺服器仍保持零外部 npm 依賴**；Electron 相關套件只隔離安裝在本 `desktop/` 目錄下。
+這個 **`desktop/` 資料夾是完全獨立的**（已經內含 `assets/` 所有動作圖檔與音效），**不需要下載整個網站的原始碼**，只要單獨下載本資料夾就可以直接啟動使用！
 
 ---
 
-## 本機開發啟動
+## 只下載 `desktop/` 資料夾
+
+### 方法 A：用指令只抓 `desktop`（推薦）
 
 ```bash
+git clone --filter=blob:none --sparse https://github.com/siewilly/Avia.git
+cd Avia
+git sparse-checkout set desktop
 cd desktop
+```
+
+### 方法 B：免指令下載
+將資料夾網址貼到 GitHub 單資料夾下載工具（例如 Download Directory / DownGit）下載成 zip 解壓縮即可：
+`https://github.com/siewilly/Avia/tree/main/desktop`
+
+---
+
+## 啟動方式（需安裝 Node.js）
+
+```bash
 npm install
 npm start
 ```
 
-首次開啟後，右鍵點擊桌寵或點右上角 `⚙` 進入設定：
-1. 填入**伺服器網址**（例如本機 `http://localhost:5000` 或正式網域／Tunnel 網址）。
-2. 選擇 **觀眾端** 或 **Avia 主播端**。
-3. 若選擇主播端，登入管理員帳號即可使用桌面一鍵確認吃飯與系統匣勿擾切換。
+### Linux（Ubuntu 24.04+）出現 `chrome-sandbox` 權限錯誤
 
-### 操作方式
-- **左鍵拖曳**：移動桌寵位置（會自動記住視窗座標）
+1. **免 sudo 快速啟動**：
+   ```bash
+   npm run start:nosandbox
+   ```
+2. **保留 Chromium sandbox（只需設定一次）**：
+   ```bash
+   sudo chown root:root node_modules/electron/dist/chrome-sandbox
+   sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+   npm start
+   ```
+
+---
+
+## 使用方式
+
+首次啟動後，右鍵點擊桌寵（或點右上角 `⚙`）打開設定：
+1. 填入**伺服器網址**（例如正式網域或 `http://localhost:5000`）。
+2. 選擇 **觀眾端** 或 **Avia 主播端**（切換會立刻自動儲存）。
+
+### 雙模式互動面板
+- **觀眾端（點右上角 `🥣 餵食`）**：登入註冊帳號後，直接從桌面選食物（`⭐` 為今日最愛）、寫留言投餵、按摸摸，並即時收到 Avia 吃飯回覆的氣泡與系統通知。
+- **Avia 主播端（點右上角 `🍚 回覆`）**：登入已授權的管理員帳號後，用餐時間與觀眾餵食（60 秒節流）會跳系統通知；打開回覆欄位點快速語句或自訂留言，按 **「早餐／午餐／晚餐」** 即可一鍵回覆所有觀眾與桌寵！
+
+### 其他操作
+- **左鍵拖曳**：移動桌寵位置（會自動記住座標）
 - **單擊或滑鼠來回撫摸**：觸發開心彈跳與愛心粒子
-- **右鍵 / `⚙` / 系統匣圖示**：開啟設定、顯示／隱藏、鎖定點擊穿透、重新連線
+- **系統匣圖示**：顯示／隱藏、開啟餵食／回覆欄位、鎖定點擊穿透、勿擾模式切換、測試桌面通知、重新連線
 
 ---
 
 ## 打包安裝檔
 
-### Linux（AppImage / `.deb`）
-
 ```bash
-cd desktop
-npm run build:linux
+npm run build:linux   # Linux：AppImage / .deb（輸出於 dist/）
+npm run build:win     # Windows：NSIS / Portable .exe（建議在 Windows 下執行）
 ```
-
-輸出檔案會位於 `desktop/dist/`。
-
-### Windows（NSIS 安裝檔 / Portable 免安裝版）
-
-建議在 **Windows 環境**執行打包以獲得最佳相容性：
-
-```bash
-cd desktop
-npm install
-npm run build:win
-```
-
-輸出 `.exe` 位於 `desktop/dist/`。

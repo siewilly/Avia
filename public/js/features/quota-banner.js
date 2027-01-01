@@ -168,30 +168,38 @@ export function createQuotaBanner({ onQuotaSync } = {}) {
         feedBtn.textContent = '🥣 目前非餵食時段';
         parts.push(`餵食時段：${scheduleHint}`);
       } else {
-        const maxPerMeal = feedQuota?.maxPerMeal ?? MAX_FEEDS_PER_MEAL;
-        const sameMeal = feedQuota?.meal?.id === activeMeal.id;
-        const remaining = sameMeal ? feedQuota.remaining : maxPerMeal;
-        const nextFeedAt = sameMeal ? feedQuota.nextFeedAt : null;
-
-        if (remaining <= 0) {
+        const isUnlimited = Boolean(feedQuota?.unlimited || (previewMode && anytimeFeed));
+        if (isUnlimited) {
           hadFeedCooldown = false;
-          feedBtn.disabled = true;
-          feedBtn.textContent = `🥣 本餐已用完 (0/${maxPerMeal})`;
-          parts.push(`${activeMeal.label}剩餘 0/${maxPerMeal} 次`);
-        } else if (nextFeedAt && now < nextFeedAt) {
-          hadFeedCooldown = true;
-          const cd = formatCountdown(nextFeedAt - now);
-          feedBtn.disabled = true;
-          feedBtn.textContent = `⏳ 冷卻中 ${cd}`;
-          parts.push(`${activeMeal.label}剩餘 ${remaining}/${maxPerMeal} 次（冷卻 ${cd}）`);
-        } else {
-          if (hadFeedCooldown) {
-            hadFeedCooldown = false;
-            syncFromServer();
-          }
           feedBtn.disabled = false;
-          feedBtn.textContent = `🥣 餵食 Avia (${remaining}/${maxPerMeal})`;
-          parts.push(`${activeMeal.label}剩餘 ${remaining}/${maxPerMeal} 次`);
+          feedBtn.textContent = '🥣 餵食 Avia（無限預覽）';
+          parts.push(`${activeMeal.label}無限次開放`);
+        } else {
+          const maxPerMeal = feedQuota?.maxPerMeal ?? MAX_FEEDS_PER_MEAL;
+          const sameMeal = feedQuota?.meal?.id === activeMeal.id;
+          const remaining = sameMeal ? feedQuota.remaining : maxPerMeal;
+          const nextFeedAt = sameMeal ? feedQuota.nextFeedAt : null;
+
+          if (remaining <= 0) {
+            hadFeedCooldown = false;
+            feedBtn.disabled = true;
+            feedBtn.textContent = `🥣 本餐已用完 (0/${maxPerMeal})`;
+            parts.push(`${activeMeal.label}剩餘 0/${maxPerMeal} 次`);
+          } else if (nextFeedAt && now < nextFeedAt) {
+            hadFeedCooldown = true;
+            const cd = formatCountdown(nextFeedAt - now);
+            feedBtn.disabled = true;
+            feedBtn.textContent = `⏳ 冷卻中 ${cd}`;
+            parts.push(`${activeMeal.label}剩餘 ${remaining}/${maxPerMeal} 次（冷卻 ${cd}）`);
+          } else {
+            if (hadFeedCooldown) {
+              hadFeedCooldown = false;
+              syncFromServer();
+            }
+            feedBtn.disabled = false;
+            feedBtn.textContent = `🥣 餵食 Avia (${remaining}/${maxPerMeal})`;
+            parts.push(`${activeMeal.label}剩餘 ${remaining}/${maxPerMeal} 次`);
+          }
         }
       }
     }

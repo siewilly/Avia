@@ -1,5 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs');
+const { execFile } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const {
   app,
@@ -21,6 +22,8 @@ const DEFAULT_CONFIG = {
   mode: 'viewer', // 'viewer' | 'owner'
   volume: 0.7,
   autoStart: false,
+  desktopNotifications: true,
+  notifyOnFeed: true,
   windowPos: null,
 };
 
@@ -31,7 +34,13 @@ let isQuitting = false;
 let clickThroughLocked = false;
 let dndEnabled = false;
 let adminInfo = null;
+let userInfo = null;
 let pendingReminderMealId = null;
+let lastFeedNotifyAt = 0;
+let lastSeenFeedId = null;
+let lastSeenConfirmedAt = null;
+let fallbackPollTimer = null;
+let fallbackPollInFlight = false;
 
 // Per-origin cookie jar in memory so file:// renderer never drops HttpOnly admin cookies
 const cookieJar = new Map();
@@ -70,6 +79,9 @@ function loadConfig() {
           ? Math.min(1, Math.max(0, parsed.volume))
           : DEFAULT_CONFIG.volume,
       autoStart: Boolean(parsed.autoStart),
+      desktopNotifications:
+        typeof parsed.desktopNotifications === 'boolean' ? parsed.desktopNotifications : true,
+      notifyOnFeed: typeof parsed.notifyOnFeed === 'boolean' ? parsed.notifyOnFeed : true,
       windowPos:
         parsed.windowPos &&
         typeof parsed.windowPos.x === 'number' &&
@@ -97,6 +109,10 @@ function getAssetsDir() {
   if (app.isPackaged) {
     return path.join(process.resourcesPath, 'assets');
   }
+  const standaloneDir = path.join(__dirname, 'assets');
+  if (fs.existsSync(standaloneDir)) {
+    return standaloneDir;
+  }
   return path.join(__dirname, '..', 'public', 'obs', 'assets');
 }
 
@@ -113,6 +129,7 @@ function getPublicConfig() {
     sseStatus,
     dndEnabled,
     admin: adminInfo,
+    user: userInfo,
   };
 }
 
@@ -246,6 +263,100 @@ function scheduleSseReconnect() {
   }, delay);
 }
 
+function handleFeedEvent(feed) {
+  if (!feed) return;
+  if (typeof feed.id === 'number') {
+    if (lastSeenFeedId !== null && feed.id <= lastSeenFeedId) return;
+    lastSeenFeedId = Math.max(lastSeenFeedId || 0, feed.id);
+  }
+  console.log(`[Avia Pet] feed event: #${feed.id ?? '?'} ${feed.nickname || '飼養員'} -> ${feed.food || '飼料'}`);
+  if (config.mode === 'owner' && !dndEnabled && config.notifyOnFeed) {
+    if (Date.now() - lastFeedNotifyAt >= 60000) {
+      lastFeedNotifyAt = Date.now();
+      const who = feed.nickname || '飼養員';
+      const food = feed.food || '飼料';
+      const body = feed.message ? `「${feed.message}」` : '記得按時吃飯喔 💗';
+      showNativeNotification({ title: `🥕 ${who} 投餵了 ${food}`, body });
+    }
+  }
+  sendToPet('sse-event', { event: 'feed', data: feed });
+}
+
+function handleMealConfirmedEvent(payload) {
+  if (!payload) return;
+  const confirmedAt = Number(payload?.latestFeedback?.confirmedAt || payload?.confirmedAt || 0);
+  if (confirmedAt) {
+    if (lastSeenConfirmedAt !== null && confirmedAt <= lastSeenConfirmedAt) return;
+    lastSeenConfirmedAt = Math.max(lastSeenConfirmedAt || 0, confirmedAt);
+  }
+  console.log(`[Avia Pet] meal_confirmed event: ${payload?.latestFeedback?.mealLabel || payload?.mealId || ''}`);
+  if (config.mode === 'viewer') {
+    const fb = payload?.latestFeedback;
+    showNativeNotification({
+      title: `💗 Avia 已確認${fb?.mealLabel || '用餐'}`,
+      body: fb?.note ? `「${fb.note}」` : '已經去吃飯囉！',
+    });
+  }
+  sendToPet('sse-event', { event: 'meal_confirmed', data: payload });
+}
+
+function stopFallbackPoller() {
+  if (fallbackPollTimer) {
+    clearInterval(fallbackPollTimer);
+    fallbackPollTimer = null;
+  }
+}
+
+async function runFallbackPoll() {
+  if (isQuitting || fallbackPollInFlight) return;
+  fallbackPollInFlight = true;
+  try {
+    const [feedsRes, confirmRes] = await Promise.all([
+      apiRequest('/api/feeds?limit=5'),
+      apiRequest('/api/confirmations/today'),
+    ]);
+
+    const entries = feedsRes.ok && Array.isArray(feedsRes.data?.entries) ? feedsRes.data.entries : [];
+    const latestFeedback = confirmRes.ok ? confirmRes.data?.latestFeedback || null : null;
+
+    if (lastSeenFeedId === null) {
+      lastSeenFeedId = entries.reduce((max, item) => Math.max(max, Number(item?.id) || 0), 0);
+      lastSeenConfirmedAt = Number(latestFeedback?.confirmedAt || 0);
+      return;
+    }
+
+    const newFeeds = entries
+      .filter((item) => typeof item?.id === 'number' && item.id > lastSeenFeedId)
+      .sort((a, b) => a.id - b.id);
+    for (const feed of newFeeds) {
+      handleFeedEvent(feed);
+    }
+
+    const confirmedAt = Number(latestFeedback?.confirmedAt || 0);
+    if (confirmedAt > (lastSeenConfirmedAt || 0)) {
+      handleMealConfirmedEvent({
+        dayKey: confirmRes.data?.dayKey,
+        confirmations: confirmRes.data?.confirmations,
+        latestFeedback,
+      });
+    }
+  } catch (err) {
+    console.warn('[Avia Pet] fallback poll error:', err.message);
+  } finally {
+    fallbackPollInFlight = false;
+  }
+}
+
+function startFallbackPoller({ resetBaseline = false } = {}) {
+  stopFallbackPoller();
+  if (resetBaseline) {
+    lastSeenFeedId = null;
+    lastSeenConfirmedAt = null;
+  }
+  runFallbackPoll();
+  fallbackPollTimer = setInterval(runFallbackPoll, 5000);
+}
+
 async function startSse() {
   stopSse();
   if (isQuitting) return;
@@ -266,6 +377,7 @@ async function startSse() {
 
     sseRetryDelayMs = 1500;
     setSseStatus('connected');
+    console.log(`[Avia Pet] SSE connected: ${streamUrl}`);
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder('utf-8');
@@ -302,17 +414,39 @@ async function startSse() {
           dndEnabled = parsed.dndEnabled;
           broadcastStatus();
         }
-        sendToPet('sse-event', { event: eventName, data: parsed });
+        if (eventName === 'meal_reminder') {
+          console.log(`[Avia Pet] meal_reminder event: ${parsed?.title || ''}`);
+          if (config.mode === 'owner' && (parsed?.isTest || !dndEnabled)) {
+            showNativeNotification({
+              title: parsed?.title || '🍚 Avia，該吃飯囉！',
+              body: parsed?.body || '記得照顧自己喔 💗',
+              mealId: parsed?.mealId,
+            });
+            if (petWindow && !petWindow.isDestroyed() && !petWindow.isVisible()) {
+              if (typeof petWindow.showInactive === 'function') petWindow.showInactive();
+              else petWindow.show();
+              rebuildTrayMenu();
+            }
+          }
+          sendToPet('sse-event', { event: eventName, data: parsed });
+        } else if (eventName === 'feed') {
+          handleFeedEvent(parsed);
+        } else if (eventName === 'meal_confirmed') {
+          handleMealConfirmedEvent(parsed);
+        } else {
+          sendToPet('sse-event', { event: eventName, data: parsed });
+        }
       }
     }
 
     if (!controller.signal.aborted) {
+      console.log('[Avia Pet] SSE stream closed, reconnecting...');
       setSseStatus('disconnected');
       scheduleSseReconnect();
     }
   } catch (err) {
     if (!controller.signal.aborted) {
-      console.warn('SSE stream disconnected:', err.message);
+      console.warn('[Avia Pet] SSE stream disconnected:', err.message);
       setSseStatus('disconnected');
       scheduleSseReconnect();
     }
@@ -320,18 +454,28 @@ async function startSse() {
 }
 
 async function refreshAdminState() {
-  const meRes = await apiRequest('/api/admin/me');
-  if (meRes.ok && meRes.data?.authenticated) {
-    adminInfo = meRes.data.admin;
-    const settingsRes = await apiRequest('/api/admin/reminder-settings');
-    if (settingsRes.ok && settingsRes.data?.preferences) {
-      dndEnabled = Boolean(settingsRes.data.preferences.dndEnabled);
+  const meRes = await apiRequest('/api/auth/me');
+  if (meRes.ok && meRes.data?.authenticated && meRes.data?.user) {
+    userInfo = meRes.data.user;
+    if (userInfo.isAdmin) {
+      adminInfo = {
+        id: userInfo.id,
+        username: userInfo.username,
+        nickname: userInfo.nickname,
+      };
+      const settingsRes = await apiRequest('/api/admin/reminder-settings');
+      if (settingsRes.ok && settingsRes.data?.preferences) {
+        dndEnabled = Boolean(settingsRes.data.preferences.dndEnabled);
+      }
+    } else {
+      adminInfo = null;
     }
   } else {
+    userInfo = null;
     adminInfo = null;
   }
   broadcastStatus();
-  return { authenticated: Boolean(adminInfo), admin: adminInfo, dndEnabled };
+  return { authenticated: Boolean(adminInfo), admin: adminInfo, user: userInfo, dndEnabled };
 }
 
 function getDefaultWindowPos(width, height) {
@@ -357,7 +501,7 @@ function clampWindowPos(pos, width, height) {
 
 function createPetWindow() {
   const width = 360;
-  const height = 320;
+  const height = 450;
   const pos = config.windowPos
     ? clampWindowPos(config.windowPos, width, height)
     : getDefaultWindowPos(width, height);
@@ -411,7 +555,7 @@ function openSettingsWindow() {
 
   settingsWindow = new BrowserWindow({
     width: 440,
-    height: 600,
+    height: 680,
     title: 'Avia 桌寵設定',
     resizable: false,
     autoHideMenuBar: true,
@@ -439,6 +583,16 @@ function togglePetVisibility() {
     petWindow.show();
     petWindow.focus();
   }
+  rebuildTrayMenu();
+}
+
+function openPetActionPanel() {
+  if (!petWindow || petWindow.isDestroyed()) {
+    createPetWindow();
+  }
+  petWindow.show();
+  petWindow.focus();
+  sendToPet('open-action-panel', {});
   rebuildTrayMenu();
 }
 
@@ -490,10 +644,18 @@ function rebuildTrayMenu() {
       },
     });
     template.push({
+      label: '🍚 開啟吃飯回覆欄位',
+      click: () => openPetActionPanel(),
+    });
+    template.push({
       label: '📱 開啟手機回報頁',
       click: () => shell.openExternal(`${config.serverUrl}/avia/`),
     });
   } else {
+    template.push({
+      label: '🥣 開啟餵食欄位',
+      click: () => openPetActionPanel(),
+    });
     template.push({
       label: '🥕 開啟餵食網站',
       click: () => shell.openExternal(`${config.serverUrl}/`),
@@ -502,6 +664,10 @@ function rebuildTrayMenu() {
 
   template.push(
     { type: 'separator' },
+    {
+      label: '🔔 測試桌面通知',
+      click: () => triggerTestDesktopNotification(),
+    },
     {
       label: '⚙ 設定…',
       click: openSettingsWindow,
@@ -544,6 +710,78 @@ function applyAutoStart(enabled) {
   }
 }
 
+function sendNotifySendFallback(title, body, iconPath) {
+  if (process.platform !== 'linux') return;
+  const args = ['-a', 'Avia Desktop Pet'];
+  if (iconPath && fs.existsSync(iconPath)) {
+    args.push('-i', iconPath);
+  }
+  args.push(String(title || 'Avia 吃飯提醒'), String(body || ''));
+  execFile('notify-send', args, () => {});
+}
+
+function showNativeNotification({ title, body, mealId = null, force = false } = {}) {
+  if (!force && !config.desktopNotifications) return false;
+  const safeTitle = String(title || 'Avia 吃飯提醒');
+  const safeBody = String(body || '');
+  const iconPath = path.join(getAssetsDir(), 'happy_01.png');
+  console.log(`[Avia Pet] notify: ${safeTitle} - ${safeBody}`);
+  pendingReminderMealId = mealId || null;
+
+  if (!Notification.isSupported()) {
+    sendNotifySendFallback(safeTitle, safeBody, iconPath);
+    return process.platform === 'linux';
+  }
+
+  const options = {
+    title: safeTitle,
+    body: safeBody,
+  };
+  if (fs.existsSync(iconPath)) {
+    options.icon = iconPath;
+  }
+  const n = new Notification(options);
+  n.on('failed', (_event, err) => {
+    console.warn('[Avia Pet] Notification failed, falling back to notify-send:', err);
+    sendNotifySendFallback(safeTitle, safeBody, iconPath);
+  });
+  n.on('click', () => {
+    if (petWindow && !petWindow.isDestroyed()) {
+      petWindow.show();
+      petWindow.focus();
+      if (pendingReminderMealId) {
+        sendToPet('open-reminder-action', { mealId: pendingReminderMealId });
+      }
+    }
+  });
+  n.show();
+  return true;
+}
+
+function triggerTestDesktopNotification() {
+  const shown = showNativeNotification({
+    title: '🔔 Avia 桌寵通知測試',
+    body: '電腦桌面通知與桌寵氣泡皆正常運作！',
+    force: true,
+  });
+  if (petWindow && !petWindow.isDestroyed() && !petWindow.isVisible()) {
+    if (typeof petWindow.showInactive === 'function') petWindow.showInactive();
+    else petWindow.show();
+    rebuildTrayMenu();
+  }
+  sendToPet('sse-event', {
+    event: 'meal_reminder',
+    data: {
+      title: '🔔 桌寵通知測試成功！',
+      body: '之後用餐提醒與觀眾餵食都會像這樣通知你 💗',
+      mealId: null,
+      isTest: true,
+      forceBubble: true,
+    },
+  });
+  return { ok: true, supported: Notification.isSupported(), shown };
+}
+
 function registerIpc() {
   ipcMain.handle('get-config', () => getPublicConfig());
 
@@ -562,22 +800,29 @@ function registerIpc() {
       config.autoStart = partial.autoStart;
       applyAutoStart(config.autoStart);
     }
+    if (typeof partial.desktopNotifications === 'boolean') {
+      config.desktopNotifications = partial.desktopNotifications;
+    }
+    if (typeof partial.notifyOnFeed === 'boolean') {
+      config.notifyOnFeed = partial.notifyOnFeed;
+    }
     saveConfigToDisk();
     broadcastStatus();
 
     if (config.serverUrl !== prevServerUrl) {
       await refreshAdminState();
       startSse();
+      startFallbackPoller({ resetBaseline: true });
     }
     return getPublicConfig();
   });
 
   ipcMain.handle('admin-status', () => refreshAdminState());
 
-  ipcMain.handle('admin-login', async (_event, { email, password } = {}) => {
+  ipcMain.handle('admin-login', async (_event, { username, password } = {}) => {
     const res = await apiRequest('/api/admin/login', {
       method: 'POST',
-      body: { email, password },
+      body: { username, password },
     });
     if (res.ok && res.data?.authenticated) {
       await refreshAdminState();
@@ -588,9 +833,42 @@ function registerIpc() {
   ipcMain.handle('admin-logout', async () => {
     const res = await apiRequest('/api/admin/logout', { method: 'POST' });
     adminInfo = null;
+    userInfo = null;
     broadcastStatus();
     return res;
   });
+
+  ipcMain.handle('user-login', async (_event, { username, password } = {}) => {
+    const res = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: { username, password },
+    });
+    if (res.ok && res.data?.authenticated) {
+      await refreshAdminState();
+    }
+    return res;
+  });
+
+  ipcMain.handle('user-logout', async () => {
+    const res = await apiRequest('/api/auth/logout', { method: 'POST' });
+    userInfo = null;
+    adminInfo = null;
+    broadcastStatus();
+    return res;
+  });
+
+  ipcMain.handle('get-quota', () => apiRequest('/api/quota'));
+
+  ipcMain.handle('submit-feed', (_event, { food, message } = {}) => {
+    return apiRequest('/api/feeds', {
+      method: 'POST',
+      body: { food, message: message || '' },
+    });
+  });
+
+  ipcMain.handle('submit-pet', () => apiRequest('/api/pets', { method: 'POST' }));
+
+  ipcMain.handle('get-confirmations', () => apiRequest('/api/confirmations/today'));
 
   ipcMain.handle('confirm-meal', async (_event, { mealId, note } = {}) => {
     return apiRequest('/api/admin/confirmations', {
@@ -631,6 +909,8 @@ function registerIpc() {
     return { ok: true };
   });
 
+  ipcMain.handle('test-desktop-notification', () => triggerTestDesktopNotification());
+
   ipcMain.on('move-window-by', (_event, { dx, dy } = {}) => {
     if (!petWindow || petWindow.isDestroyed()) return;
     const [x, y] = petWindow.getPosition();
@@ -644,24 +924,8 @@ function registerIpc() {
     petWindow.setIgnoreMouseEvents(Boolean(ignore), { forward: true });
   });
 
-  ipcMain.on('show-notification', (_event, { title, body, mealId } = {}) => {
-    if (!Notification.isSupported()) return;
-    pendingReminderMealId = mealId || null;
-    const n = new Notification({
-      title: String(title || 'Avia 吃飯提醒'),
-      body: String(body || ''),
-      icon: path.join(getAssetsDir(), 'happy_01.png'),
-    });
-    n.on('click', () => {
-      if (petWindow && !petWindow.isDestroyed()) {
-        petWindow.show();
-        petWindow.focus();
-        if (pendingReminderMealId) {
-          sendToPet('open-reminder-action', { mealId: pendingReminderMealId });
-        }
-      }
-    });
-    n.show();
+  ipcMain.on('show-notification', (_event, payload = {}) => {
+    showNativeNotification(payload);
   });
 }
 
@@ -683,11 +947,13 @@ if (!gotLock) {
     createTray();
     await refreshAdminState();
     startSse();
+    startFallbackPoller({ resetBaseline: true });
   });
 
   app.on('before-quit', () => {
     isQuitting = true;
     stopSse();
+    stopFallbackPoller();
   });
 
   app.on('window-all-closed', () => {

@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "start:nosandbox": "electron --no-sandbox .",
     "build:win": "electron-builder --win nsis portable",
     "build:linux": "electron-builder --linux AppImage deb"
   },
@@ -27,7 +28,7 @@
     ],
     "extraResources": [
       {
-        "from": "../public/obs/assets",
+        "from": "assets",
         "to": "assets",
         "filter": [
           "*.png",

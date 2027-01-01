@@ -7,7 +7,6 @@ import { createRouter } from './http/router.js';
 import { createIntegrationDispatcher } from './integrations/dispatcher.js';
 import { getOrCreateVapidKeys } from './push/vapid.js';
 import { createEventBus } from './realtime/event-bus.js';
-import { findAdminByEmail, upsertAdmin } from './repositories/admin.repo.js';
 import { createAdminRoutes } from './routes/admin.routes.js';
 import { createAffectionRoutes } from './routes/affection.routes.js';
 import { createConfirmationRoutes } from './routes/confirmation.routes.js';
@@ -39,12 +38,8 @@ export function createApp({
   const db = createDatabase(config.DB_PATH);
   initSchema(db);
 
-  // Optional auto-seed admin account from environment variables
-  const envAdminEmail = process.env.ADMIN_EMAIL?.trim();
-  const envAdminPassword = process.env.ADMIN_PASSWORD;
-  if (envAdminEmail && envAdminPassword && !findAdminByEmail(db, envAdminEmail)) {
-    upsertAdmin(db, { email: envAdminEmail, password: envAdminPassword, now: nowFn() });
-  }
+  let previewAnytimeFeed = false;
+  const isAnytimeFeedEnabled = () => Boolean(config.PREVIEW_MODE && previewAnytimeFeed);
 
   const eventBus = createEventBus({ heartbeatMs: config.SSE_HEARTBEAT_MS });
   const integrations = createIntegrationDispatcher({ config, fetchImpl });
@@ -55,13 +50,11 @@ export function createApp({
     fetchImpl,
     nowFn,
     intervalMs: enableScheduler ? config.REMINDER_SCHEDULER_MS : 0,
+    isAnytimeFeedEnabled,
   });
   if (enableScheduler) {
     reminderScheduler.start();
   }
-
-  let previewAnytimeFeed = false;
-  const isAnytimeFeedEnabled = () => Boolean(config.PREVIEW_MODE && previewAnytimeFeed);
 
   const routeHandlers = {
     ...createHealthRoutes({ nowFn }),
@@ -79,7 +72,16 @@ export function createApp({
     ...createPetRoutes({ db, config, secret, eventBus, integrations, nowFn }),
     ...createConfirmationRoutes({ db, nowFn }),
     ...createAffectionRoutes({ db }),
-    ...createAdminRoutes({ db, config, eventBus, integrations, vapid, reminderScheduler, nowFn }),
+    ...createAdminRoutes({
+      db,
+      config,
+      secret,
+      eventBus,
+      integrations,
+      vapid,
+      reminderScheduler,
+      nowFn,
+    }),
     ...createEventsRoutes({ eventBus }),
     ...(config.INTEGRATION_API_KEY
       ? createIntegrationRoutes({ db, config, eventBus, integrations, nowFn })

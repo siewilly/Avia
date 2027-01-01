@@ -10,7 +10,78 @@
   <div id="petRoot" class="pet-root">
     <div id="toolbar" class="toolbar interactive">
       <span id="statusDot" class="status-dot connecting" title="連線中…"></span>
+      <span id="modeBadge" class="mode-badge">觀眾</span>
+      <button id="actionToggleBtn" class="toolbar-action-btn" type="button" title="開啟互動面板">🥣 餵食</button>
       <button id="settingsBtn" class="icon-btn" type="button" title="設定">⚙</button>
+    </div>
+
+    <div id="actionPanel" class="action-panel interactive hidden">
+      <div class="panel-header">
+        <span id="actionPanelTitle" class="panel-title">🥣 餵食 Avia</span>
+        <button id="actionPanelClose" class="bubble-close" type="button" aria-label="關閉">×</button>
+      </div>
+
+      <!-- 觀眾端：登入 / 餵食 / 摸摸 -->
+      <div id="viewerFeedSection">
+        <div id="viewerLoginBox" class="panel-section">
+          <div class="panel-hint">登入飼養員帳號即可直接從桌面餵食與摸摸 Avia</div>
+          <input id="viewerUsername" class="panel-input" type="text" placeholder="帳號" autocomplete="username" />
+          <input id="viewerPassword" class="panel-input" type="password" placeholder="密碼" autocomplete="current-password" />
+          <div class="panel-btn-row">
+            <button id="viewerLoginBtn" class="panel-btn primary" type="button">登入</button>
+            <button id="viewerRegisterLink" class="panel-btn secondary" type="button">註冊帳號</button>
+          </div>
+          <div id="viewerLoginStatus" class="panel-status"></div>
+        </div>
+
+        <div id="viewerFeedBox" class="panel-section hidden">
+          <div class="panel-user-row">
+            <span id="viewerUserSummary" class="panel-user-label"></span>
+            <button id="viewerLogoutBtn" class="mini-link-btn" type="button">登出</button>
+          </div>
+          <div class="food-row" id="viewerFoodRow">
+            <button type="button" class="food-chip selected" data-food="日常飼料">🥣 日常飼料</button>
+            <button type="button" class="food-chip" data-food="胡蘿蔔">🥕 胡蘿蔔</button>
+            <button type="button" class="food-chip" data-food="小點心">🍓 小點心</button>
+          </div>
+          <input id="viewerFeedMsg" class="panel-input" type="text" maxlength="100" placeholder="留言（選填，最多 100 字）" />
+          <div class="panel-btn-row">
+            <button id="viewerFeedSubmitBtn" class="panel-btn primary" type="button">🥣 送出餵食</button>
+            <button id="viewerPetBtn" class="panel-btn secondary" type="button">💗 摸摸</button>
+          </div>
+          <div id="viewerFeedStatus" class="panel-status"></div>
+        </div>
+      </div>
+
+      <!-- 管理員（Avia 主播端）：登入 / 吃飯回覆 -->
+      <div id="ownerReplySection" class="hidden">
+        <div id="ownerNeedLoginBox" class="panel-section">
+          <div class="panel-hint">請登入已授權的管理員帳號以回覆吃飯狀態</div>
+          <input id="ownerUsername" class="panel-input" type="text" placeholder="已授權的管理員帳號" autocomplete="username" />
+          <input id="ownerPassword" class="panel-input" type="password" placeholder="密碼" autocomplete="current-password" />
+          <button id="ownerLoginBtn" class="panel-btn primary full" type="button">登入管理員</button>
+          <div id="ownerLoginStatus" class="panel-status"></div>
+        </div>
+
+        <div id="ownerReplyBox" class="panel-section hidden">
+          <div class="panel-user-row">
+            <span id="ownerAdminSummary" class="panel-user-label"></span>
+            <button id="ownerOpenMobileBtn" class="mini-link-btn" type="button">推播設定</button>
+          </div>
+          <div class="quick-notes">
+            <button type="button" class="chip owner-chip" data-reply-note="正在吃飯 🍽️">正在吃飯</button>
+            <button type="button" class="chip owner-chip" data-reply-note="吃飽啦 💗">吃飽啦</button>
+            <button type="button" class="chip owner-chip" data-reply-note="喝杯飲料中 🧋">喝飲料中</button>
+          </div>
+          <input id="ownerReplyNote" class="panel-input" type="text" maxlength="60" placeholder="選填：回覆大家一句話（最多 60 字）" />
+          <div class="meal-row">
+            <button type="button" class="meal-btn" data-owner-meal="breakfast">早餐</button>
+            <button type="button" class="meal-btn" data-owner-meal="lunch">午餐</button>
+            <button type="button" class="meal-btn" data-owner-meal="dinner">晚餐</button>
+          </div>
+          <div id="ownerReplyStatus" class="panel-status"></div>
+        </div>
+      </div>
     </div>
 
     <div id="bubble" class="bubble interactive hidden" role="status" aria-live="polite">

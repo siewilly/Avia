@@ -20,14 +20,14 @@
       <div class="brand">💗 Avia <span>回報小幫手</span></div>
       <div class="tiny">手機吃飯回報・推播通知・勿擾設定</div>
     </div>
-    <a class="btn-link secondary" href="../">← 回首頁</a>
+    <a class="btn-link secondary" id="aviaBackHomeLink" href="../">← 回首頁</a>
   </header>
 
   <main class="avia-page">
     <section class="panel avia-card" id="aviaLoginCard">
       <h2>🔐 登入管理員帳號</h2>
-      <p class="tiny">此頁面供 Avia 本人快速回報用餐與開啟手機推播通知。</p>
-      <input class="field" id="aviaEmail" type="email" autocomplete="username" placeholder="管理員 Email">
+      <p class="tiny">請使用伺服器端已授予管理員權限的註冊帳號登入，此頁面僅提供吃飯回覆與推播通知設定。</p>
+      <input class="field" id="aviaUsername" type="text" autocomplete="username" placeholder="已授權的管理員帳號">
       <input class="field" id="aviaPassword" type="password" autocomplete="current-password" placeholder="密碼">
       <button id="aviaLoginBtn" type="button" style="width:100%">登入</button>
       <div class="status" id="aviaLoginStatus"></div>
@@ -58,7 +58,7 @@
       </section>
 
       <section class="panel avia-card">
-        <h2>🔔 手機推播通知（PWA Web Push）</h2>
+        <h2>🔔 推播與桌寵通知（手機 PWA ＋ 電腦桌寵）</h2>
         <div class="tiny" id="pushStatusText">偵測中…</div>
         <div class="avia-feedback-btn-row">
           <button id="pushEnableBtn" type="button">開啟手機推播</button>

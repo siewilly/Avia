@@ -3,14 +3,17 @@ const modeInputs = Array.from(document.querySelectorAll('input[name="mode"]'));
 const volumeInput = document.getElementById('volume');
 const volumeText = document.getElementById('volumeText');
 const autoStartInput = document.getElementById('autoStart');
+const desktopNotificationsInput = document.getElementById('desktopNotifications');
+const notifyOnFeedInput = document.getElementById('notifyOnFeed');
 const saveBtn = document.getElementById('saveBtn');
 const reconnectBtn = document.getElementById('reconnectBtn');
+const testDesktopNotifBtn = document.getElementById('testDesktopNotifBtn');
 const saveStatus = document.getElementById('saveStatus');
 
 const ownerCard = document.getElementById('ownerCard');
 const adminLoginArea = document.getElementById('adminLoginArea');
 const adminLoggedInArea = document.getElementById('adminLoggedInArea');
-const adminEmailInput = document.getElementById('adminEmail');
+const adminUsernameInput = document.getElementById('adminUsername');
 const adminPasswordInput = document.getElementById('adminPassword');
 const adminLoginBtn = document.getElementById('adminLoginBtn');
 const adminLogoutBtn = document.getElementById('adminLogoutBtn');
@@ -33,12 +36,16 @@ function renderConfig(cfg) {
   volumeInput.value = String(volPct);
   volumeText.textContent = `${volPct}%`;
   autoStartInput.checked = Boolean(cfg.autoStart);
+  desktopNotificationsInput.checked = cfg.desktopNotifications !== false;
+  notifyOnFeedInput.checked = cfg.notifyOnFeed !== false;
   ownerCard.classList.toggle('hidden', cfg.mode !== 'owner');
 
   if (cfg.admin) {
     adminLoginArea.classList.add('hidden');
     adminLoggedInArea.classList.remove('hidden');
-    adminPill.textContent = `已登入：${cfg.admin.email}`;
+    adminPill.textContent = cfg.admin.username
+      ? `已登入：@${cfg.admin.username}（${cfg.admin.nickname || '管理員'}）`
+      : '已登入管理員';
     dndToggle.checked = Boolean(cfg.dndEnabled);
   } else {
     adminLoginArea.classList.remove('hidden');
@@ -47,10 +54,28 @@ function renderConfig(cfg) {
 }
 
 modeInputs.forEach((input) => {
-  input.addEventListener('change', () => {
-    ownerCard.classList.toggle('hidden', selectedMode() !== 'owner');
+  input.addEventListener('change', async () => {
+    const mode = selectedMode();
+    ownerCard.classList.toggle('hidden', mode !== 'owner');
+    const next = await window.aviaDesktop.saveConfig({ mode });
+    renderConfig(next);
+    saveStatus.textContent =
+      next.mode === 'owner'
+        ? '已切換為「Avia 主播端」（將接收餵食與吃飯提醒通知）'
+        : '已切換為「觀眾端」';
   });
 });
+
+for (const checkbox of [desktopNotificationsInput, notifyOnFeedInput]) {
+  checkbox.addEventListener('change', async () => {
+    const next = await window.aviaDesktop.saveConfig({
+      desktopNotifications: desktopNotificationsInput.checked,
+      notifyOnFeed: notifyOnFeedInput.checked,
+    });
+    renderConfig(next);
+    saveStatus.textContent = '已自動儲存通知設定！';
+  });
+}
 
 volumeInput.addEventListener('input', () => {
   volumeText.textContent = `${volumeInput.value}%`;
@@ -65,6 +90,8 @@ saveBtn.addEventListener('click', async () => {
       mode: selectedMode(),
       volume: Number(volumeInput.value) / 100,
       autoStart: autoStartInput.checked,
+      desktopNotifications: desktopNotificationsInput.checked,
+      notifyOnFeed: notifyOnFeedInput.checked,
     });
     renderConfig(next);
     saveStatus.textContent = `已儲存！（連線狀態：${next.sseStatus}）`;
@@ -80,18 +107,33 @@ reconnectBtn.addEventListener('click', async () => {
   saveStatus.textContent = '已送出重新連線請求！';
 });
 
+testDesktopNotifBtn.addEventListener('click', async () => {
+  testDesktopNotifBtn.disabled = true;
+  try {
+    const res = await window.aviaDesktop.testDesktopNotification();
+    saveStatus.textContent = res.supported
+      ? '🔔 已發送測試通知與桌寵氣泡！'
+      : '⚠️ 此系統不支援原生通知，已顯示桌寵氣泡。';
+  } catch (err) {
+    saveStatus.textContent = `測試通知失敗：${err.message}`;
+  } finally {
+    testDesktopNotifBtn.disabled = false;
+  }
+});
+
 adminLoginBtn.addEventListener('click', async () => {
   adminLoginBtn.disabled = true;
   adminStatus.textContent = '登入中…';
   const res = await window.aviaDesktop.adminLogin(
-    adminEmailInput.value.trim(),
+    adminUsernameInput.value.trim(),
     adminPasswordInput.value
   );
   adminLoginBtn.disabled = false;
   if (res.ok) {
     adminPasswordInput.value = '';
-    adminStatus.textContent = '✅ 登入成功！已同步吃飯提醒設定。';
-    renderConfig(await window.aviaDesktop.getConfig());
+    const next = await window.aviaDesktop.saveConfig({ mode: 'owner' });
+    adminStatus.textContent = '✅ 登入成功！已切換為主播端並同步吃飯提醒設定。';
+    renderConfig(next);
   } else {
     adminStatus.textContent = res.error || '登入失敗，請確認帳密。';
   }

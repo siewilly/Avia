@@ -73,6 +73,28 @@ export function getQuotaStatus(
     };
   }
 
+  if (allowAnytime) {
+    return {
+      serverNow: now,
+      dayKey,
+      meal: {
+        id: meal.id,
+        label: meal.label,
+        rangeLabel: meal.rangeLabel,
+        start: meal.start,
+        end: meal.end,
+      },
+      maxPerMeal: null,
+      used: 0,
+      remaining: null,
+      unlimited: true,
+      cooldownMs: 0,
+      nextFeedAt: null,
+      canFeed: true,
+      reason: null,
+    };
+  }
+
   const userUsage = readUsage(db, 'user', String(userId), dayKey, meal.id);
   const ipUsage = readUsage(db, 'ip', ipHash, dayKey, meal.id);
 
@@ -103,6 +125,7 @@ export function getQuotaStatus(
     maxPerMeal,
     used,
     remaining,
+    unlimited: false,
     cooldownMs,
     nextFeedAt,
     canFeed: remaining > 0 && !inCooldown,
@@ -155,8 +178,10 @@ export function recordFeedWithQuota(
       throw createHttpError(429, 'COOLDOWN', '餵食冷卻中，請等冷卻倒數結束再餵 Avia。', { quota });
     }
 
-    upsertUsage(db, 'user', String(userId), quota.dayKey, quota.meal.id, now);
-    upsertUsage(db, 'ip', ipHash, quota.dayKey, quota.meal.id, now);
+    if (!allowAnytime) {
+      upsertUsage(db, 'user', String(userId), quota.dayKey, quota.meal.id, now);
+      upsertUsage(db, 'ip', ipHash, quota.dayKey, quota.meal.id, now);
+    }
 
     const insertResult = db
       .prepare(`

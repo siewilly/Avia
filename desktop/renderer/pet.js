@@ -22,11 +22,62 @@ const STATE_DURATION_MS = {
   happy: 1600,
 };
 
+const MEAL_LABELS = {
+  breakfast: '早餐',
+  lunch: '午餐',
+  dinner: '晚餐',
+};
+
+const FOOD_ICONS = {
+  日常飼料: '🥣',
+  胡蘿蔔: '🥕',
+  小點心: '🍓',
+};
+
 const petImg = document.getElementById('petImg');
 const petStage = document.getElementById('petStage');
 const heartsLayer = document.getElementById('heartsLayer');
 const statusDot = document.getElementById('statusDot');
+const modeBadge = document.getElementById('modeBadge');
+const actionToggleBtn = document.getElementById('actionToggleBtn');
 const settingsBtn = document.getElementById('settingsBtn');
+
+const actionPanel = document.getElementById('actionPanel');
+const actionPanelTitle = document.getElementById('actionPanelTitle');
+const actionPanelClose = document.getElementById('actionPanelClose');
+
+const viewerFeedSection = document.getElementById('viewerFeedSection');
+const viewerLoginBox = document.getElementById('viewerLoginBox');
+const viewerUsername = document.getElementById('viewerUsername');
+const viewerPassword = document.getElementById('viewerPassword');
+const viewerLoginBtn = document.getElementById('viewerLoginBtn');
+const viewerRegisterLink = document.getElementById('viewerRegisterLink');
+const viewerLoginStatus = document.getElementById('viewerLoginStatus');
+
+const viewerFeedBox = document.getElementById('viewerFeedBox');
+const viewerUserSummary = document.getElementById('viewerUserSummary');
+const viewerLogoutBtn = document.getElementById('viewerLogoutBtn');
+const viewerFoodChips = Array.from(document.querySelectorAll('.food-chip[data-food]'));
+const viewerFeedMsg = document.getElementById('viewerFeedMsg');
+const viewerFeedSubmitBtn = document.getElementById('viewerFeedSubmitBtn');
+const viewerPetBtn = document.getElementById('viewerPetBtn');
+const viewerFeedStatus = document.getElementById('viewerFeedStatus');
+
+const ownerReplySection = document.getElementById('ownerReplySection');
+const ownerNeedLoginBox = document.getElementById('ownerNeedLoginBox');
+const ownerUsername = document.getElementById('ownerUsername');
+const ownerPassword = document.getElementById('ownerPassword');
+const ownerLoginBtn = document.getElementById('ownerLoginBtn');
+const ownerLoginStatus = document.getElementById('ownerLoginStatus');
+
+const ownerReplyBox = document.getElementById('ownerReplyBox');
+const ownerAdminSummary = document.getElementById('ownerAdminSummary');
+const ownerOpenMobileBtn = document.getElementById('ownerOpenMobileBtn');
+const ownerChips = Array.from(document.querySelectorAll('.owner-chip[data-reply-note]'));
+const ownerReplyNote = document.getElementById('ownerReplyNote');
+const ownerMealBtns = Array.from(document.querySelectorAll('[data-owner-meal]'));
+const ownerReplyStatus = document.getElementById('ownerReplyStatus');
+
 const bubble = document.getElementById('bubble');
 const bubbleTitle = document.getElementById('bubbleTitle');
 const bubbleBody = document.getElementById('bubbleBody');
@@ -49,6 +100,8 @@ let pendingCelebrations = 0;
 let bubbleTimer = null;
 let activeReminderMealId = null;
 let selectedNote = '我去吃飯囉！';
+let selectedFood = '日常飼料';
+let favoriteFoodId = null;
 
 function randomRange([min, max]) {
   return min + Math.random() * (max - min);
@@ -182,6 +235,7 @@ function hideBubble() {
 }
 
 function showBubble({ title, body, durationMs = 7000, reminderMealId = null }) {
+  if (!actionPanel.classList.contains('hidden')) return;
   if (bubbleTimer) {
     clearTimeout(bubbleTimer);
     bubbleTimer = null;
@@ -197,6 +251,108 @@ function showBubble({ title, body, durationMs = 7000, reminderMealId = null }) {
       hideBubble();
     }, durationMs);
   }
+}
+
+function updateModeBadge(currentMode) {
+  const isOwner = currentMode === 'owner';
+  if (modeBadge) modeBadge.textContent = isOwner ? '主播' : '觀眾';
+  if (actionToggleBtn) actionToggleBtn.textContent = isOwner ? '🍚 回覆' : '🥣 餵食';
+  if (actionPanelTitle) actionPanelTitle.textContent = isOwner ? '🍚 Avia 吃飯回覆' : '🥣 餵食 Avia';
+}
+
+function renderFoodChips() {
+  for (const chip of viewerFoodChips) {
+    const food = chip.dataset.food;
+    const isFav = food === favoriteFoodId;
+    chip.textContent = `${FOOD_ICONS[food] || '🥣'} ${food}${isFav ? ' ⭐' : ''}`;
+    chip.classList.toggle('selected', food === selectedFood);
+  }
+}
+
+function renderActionPanelState() {
+  if (!config) return;
+  const isOwner = config.mode === 'owner';
+  updateModeBadge(config.mode);
+
+  viewerFeedSection.classList.toggle('hidden', isOwner);
+  ownerReplySection.classList.toggle('hidden', !isOwner);
+
+  if (isOwner) {
+    const loggedInAdmin = Boolean(config.admin);
+    ownerNeedLoginBox.classList.toggle('hidden', loggedInAdmin);
+    ownerReplyBox.classList.toggle('hidden', !loggedInAdmin);
+    if (loggedInAdmin) {
+      ownerAdminSummary.textContent = `💗 @${config.admin.username}（${config.admin.nickname || '管理員'}）`;
+    }
+  } else {
+    const loggedInUser = Boolean(config.user);
+    viewerLoginBox.classList.toggle('hidden', loggedInUser);
+    viewerFeedBox.classList.toggle('hidden', !loggedInUser);
+    if (loggedInUser) {
+      viewerUserSummary.textContent = `👤 ${config.user.nickname}（@${config.user.username}）`;
+    }
+  }
+  renderFoodChips();
+}
+
+function applyConfirmationsToOwnerPanel(confirmations = {}) {
+  for (const btn of ownerMealBtns) {
+    const mealId = btn.dataset.ownerMeal;
+    const label = MEAL_LABELS[mealId] || mealId;
+    const done = Boolean(confirmations?.[mealId]?.confirmed);
+    btn.classList.toggle('confirmed', done);
+    btn.textContent = done ? `✓ ${label}` : label;
+  }
+}
+
+function formatQuotaHint(quotaData) {
+  if (!quotaData) return '';
+  if (!quotaData.authenticated) return '';
+  const feed = quotaData.feed;
+  const pet = quotaData.pet;
+  const parts = [];
+  if (feed?.unlimited) {
+    parts.push('預覽無限餵食');
+  } else if (feed?.meal) {
+    parts.push(`${feed.meal.label} ${feed.remaining}/${feed.maxPerMeal}`);
+  } else {
+    parts.push('目前非餵食時段');
+  }
+  if (pet) {
+    parts.push(`摸摸 ${pet.remaining}/${pet.maxPerDay}`);
+  }
+  return parts.join(' · ');
+}
+
+async function refreshPanelData() {
+  if (!config) return;
+  if (config.mode === 'owner') {
+    const res = await window.aviaDesktop.getConfirmations();
+    if (res.ok && res.data?.confirmations) {
+      applyConfirmationsToOwnerPanel(res.data.confirmations);
+    }
+  } else {
+    const res = await window.aviaDesktop.getQuota();
+    if (res.ok && res.data) {
+      favoriteFoodId = res.data.favoriteFoodId || null;
+      renderFoodChips();
+      const hint = formatQuotaHint(res.data);
+      if (hint && !viewerFeedStatus.dataset.sticky) {
+        viewerFeedStatus.textContent = hint;
+      }
+    }
+  }
+}
+
+function openActionPanel() {
+  hideBubble();
+  renderActionPanelState();
+  actionPanel.classList.remove('hidden');
+  refreshPanelData();
+}
+
+function closeActionPanel() {
+  actionPanel.classList.add('hidden');
 }
 
 function updateSseDot(status) {
@@ -301,7 +457,156 @@ petStage.addEventListener('mouseleave', () => {
 
 settingsBtn.addEventListener('click', () => window.aviaDesktop.openSettings());
 bubbleClose.addEventListener('click', hideBubble);
+actionPanelClose.addEventListener('click', closeActionPanel);
+actionToggleBtn.addEventListener('click', () => {
+  if (actionPanel.classList.contains('hidden')) openActionPanel();
+  else closeActionPanel();
+});
 
+// Viewer food & login controls
+for (const chip of viewerFoodChips) {
+  chip.addEventListener('click', () => {
+    selectedFood = chip.dataset.food;
+    renderFoodChips();
+  });
+}
+
+viewerRegisterLink.addEventListener('click', () => {
+  window.aviaDesktop.openExternal('/auth/?mode=register');
+});
+
+async function handleViewerLogin() {
+  viewerLoginBtn.disabled = true;
+  viewerLoginStatus.textContent = '登入中…';
+  const res = await window.aviaDesktop.userLogin(
+    viewerUsername.value.trim(),
+    viewerPassword.value
+  );
+  viewerLoginBtn.disabled = false;
+  if (res.ok) {
+    viewerPassword.value = '';
+    viewerLoginStatus.textContent = '';
+    config = await window.aviaDesktop.getConfig();
+    renderActionPanelState();
+    viewerFeedStatus.dataset.sticky = '';
+    refreshPanelData();
+  } else {
+    viewerLoginStatus.textContent = res.error || '帳號或密碼錯誤';
+  }
+}
+
+viewerLoginBtn.addEventListener('click', handleViewerLogin);
+viewerPassword.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') handleViewerLogin();
+});
+
+viewerLogoutBtn.addEventListener('click', async () => {
+  await window.aviaDesktop.userLogout();
+  config = await window.aviaDesktop.getConfig();
+  renderActionPanelState();
+});
+
+viewerFeedSubmitBtn.addEventListener('click', async () => {
+  viewerFeedSubmitBtn.disabled = true;
+  viewerFeedStatus.dataset.sticky = '1';
+  const res = await window.aviaDesktop.submitFeed(selectedFood, viewerFeedMsg.value.trim());
+  viewerFeedSubmitBtn.disabled = false;
+  if (res.ok) {
+    viewerFeedMsg.value = '';
+    triggerFeed();
+    const aff = res.data?.affection;
+    let msg = `✅ 已餵食 ${selectedFood}！`;
+    if (aff?.leveledUp) {
+      msg = `🎉 升級 Lv.${aff.status.level}「${aff.status.title}」！`;
+    } else if (aff?.gainedPoints > 0) {
+      msg += ` 好感 +${aff.gainedPoints}`;
+    }
+    viewerFeedStatus.textContent = msg;
+    setTimeout(() => {
+      viewerFeedStatus.dataset.sticky = '';
+      refreshPanelData();
+    }, 3500);
+  } else {
+    viewerFeedStatus.textContent = res.error || '餵食失敗，請稍後再試';
+    setTimeout(() => {
+      viewerFeedStatus.dataset.sticky = '';
+    }, 3500);
+  }
+});
+
+viewerPetBtn.addEventListener('click', async () => {
+  viewerPetBtn.disabled = true;
+  viewerFeedStatus.dataset.sticky = '1';
+  const res = await window.aviaDesktop.submitPet();
+  viewerPetBtn.disabled = false;
+  if (res.ok) {
+    triggerHappy();
+    const rect = petStage.getBoundingClientRect();
+    spawnHeart(rect.left + rect.width / 2, rect.top + 30);
+    const pts = res.data?.affection?.gainedPoints || 0;
+    viewerFeedStatus.textContent = pts > 0 ? `💗 摸摸成功！好感 +${pts}` : '💗 Avia 開心晃晃～';
+  } else {
+    viewerFeedStatus.textContent = res.error || '摸摸冷卻中';
+  }
+  setTimeout(() => {
+    viewerFeedStatus.dataset.sticky = '';
+  }, 3000);
+});
+
+// Owner reply controls
+async function handleOwnerLogin() {
+  ownerLoginBtn.disabled = true;
+  ownerLoginStatus.textContent = '登入中…';
+  const res = await window.aviaDesktop.adminLogin(
+    ownerUsername.value.trim(),
+    ownerPassword.value
+  );
+  ownerLoginBtn.disabled = false;
+  if (res.ok) {
+    ownerPassword.value = '';
+    ownerLoginStatus.textContent = '';
+    config = await window.aviaDesktop.getConfig();
+    renderActionPanelState();
+    refreshPanelData();
+  } else {
+    ownerLoginStatus.textContent = res.error || '登入失敗，請確認管理員權限';
+  }
+}
+
+ownerLoginBtn.addEventListener('click', handleOwnerLogin);
+ownerPassword.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') handleOwnerLogin();
+});
+
+ownerOpenMobileBtn.addEventListener('click', () => {
+  window.aviaDesktop.openExternal('/avia/');
+});
+
+for (const chip of ownerChips) {
+  chip.addEventListener('click', () => {
+    ownerReplyNote.value = chip.dataset.replyNote;
+  });
+}
+
+for (const btn of ownerMealBtns) {
+  btn.addEventListener('click', async () => {
+    const mealId = btn.dataset.ownerMeal;
+    const label = MEAL_LABELS[mealId] || mealId;
+    btn.disabled = true;
+    const res = await window.aviaDesktop.confirmMeal(mealId, ownerReplyNote.value.trim());
+    btn.disabled = false;
+    if (res.ok) {
+      ownerReplyNote.value = '';
+      applyConfirmationsToOwnerPanel(res.data?.confirmations || {});
+      triggerCelebration();
+      ownerReplyStatus.textContent = `✅ 已回覆${label}！所有觀眾與桌寵已同步收到 💗`;
+    } else {
+      ownerReplyStatus.textContent = res.error || '回覆失敗，請確認管理員登入狀態';
+    }
+  });
+}
+
+// Reminder bubble quick actions
 for (const chip of noteChips) {
   chip.addEventListener('click', () => {
     selectedNote = chip.dataset.note;
@@ -325,12 +630,9 @@ confirmMealBtn.addEventListener('click', async () => {
   } else {
     showBubble({
       title: '需要登入主播帳號',
-      body: res.error || '請先到設定視窗登入管理員帳號。',
+      body: res.error || '請先點上方「🍚 回覆」登入管理員帳號。',
       durationMs: 5000,
     });
-    if (res.status === 401) {
-      window.aviaDesktop.openSettings();
-    }
   }
 });
 
@@ -359,6 +661,9 @@ function handleSseEvent({ event, data }) {
     });
   } else if (event === 'meal_confirmed') {
     triggerCelebration();
+    if (data.confirmations) {
+      applyConfirmationsToOwnerPanel(data.confirmations);
+    }
     const feedback = data.latestFeedback;
     const noteText = feedback?.note ? `「${feedback.note}」` : '已經去吃飯囉！';
     showBubble({
@@ -367,16 +672,16 @@ function handleSseEvent({ event, data }) {
       durationMs: 8000,
     });
   } else if (event === 'meal_reminder') {
-    // Only show eat-reminder prompts & native notification in Avia owner mode
-    if (config?.mode !== 'owner') return;
+    // Allow bubble/sound for Avia owner mode or forced test notifications
+    if (!data.forceBubble && config?.mode !== 'owner') return;
     playSound();
+    triggerCelebration();
     const title = data.title || '🍚 Avia，該吃飯囉！';
     const body = data.body || '記得照顧自己喔 💗';
-    window.aviaDesktop.showNotification({ title, body, mealId: data.mealId });
     showBubble({
       title,
       body,
-      durationMs: 0,
+      durationMs: data.isTest ? 7000 : 0,
       reminderMealId: data.mealId || null,
     });
   }
@@ -386,12 +691,15 @@ window.aviaDesktop.onConfigUpdated((next) => {
   config = next;
   if (audio) audio.volume = config.volume;
   updateSseDot(config.sseStatus);
+  renderActionPanelState();
 });
 
 window.aviaDesktop.onSseStatus(({ status }) => updateSseDot(status));
 window.aviaDesktop.onSseEvent(handleSseEvent);
+window.aviaDesktop.onOpenActionPanel(() => openActionPanel());
 window.aviaDesktop.onOpenReminderAction(({ mealId }) => {
   if (config?.mode !== 'owner' || !mealId) return;
+  closeActionPanel();
   showBubble({
     title: '🍚 記得吃飯喔！',
     body: '吃完或準備去吃都可以按下方回報給大家 💗',
@@ -408,6 +716,7 @@ window.aviaDesktop.onOpenReminderAction(({ mealId }) => {
   audio.volume = config.volume;
 
   updateSseDot(config.sseStatus);
+  renderActionPanelState();
   setupClickThrough();
   requestAnimationFrame(tick);
 })();

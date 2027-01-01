@@ -6,6 +6,12 @@
   -webkit-user-select: none;
 }
 
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 html,
 body {
   width: 100%;
@@ -35,12 +41,12 @@ body {
   gap: 6px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(255, 245, 250, 0.92);
+  background: rgba(255, 245, 250, 0.94);
   border: 1.5px solid #f4bdd2;
   box-shadow: 0 3px 10px rgba(155, 77, 114, 0.16);
-  opacity: 0;
+  opacity: 0.92;
   transition: opacity 0.2s ease;
-  z-index: 20;
+  z-index: 25;
 }
 
 .pet-root:hover .toolbar,
@@ -63,6 +69,27 @@ body {
   background: #e56b6f;
 }
 
+.mode-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8f3e63;
+}
+
+.toolbar-action-btn {
+  border: 1px solid #f1b2cb;
+  background: #ffe9f2;
+  color: #a63d6c;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.toolbar-action-btn:hover {
+  background: #ffd7e8;
+}
+
 .icon-btn {
   border: 0;
   background: transparent;
@@ -75,6 +102,179 @@ body {
 
 .icon-btn:hover {
   color: #d95d8f;
+}
+
+.action-panel {
+  position: relative;
+  width: calc(100% - 22px);
+  max-width: 334px;
+  max-height: 250px;
+  overflow-y: auto;
+  margin-bottom: 6px;
+  padding: 10px 12px 10px;
+  border-radius: 16px;
+  background: rgba(255, 250, 252, 0.97);
+  border: 2px solid #f1abc7;
+  box-shadow: 0 8px 22px rgba(155, 77, 114, 0.22);
+  color: #5b3145;
+  z-index: 20;
+  animation: popIn 0.18s ease;
+}
+
+.action-panel.hidden {
+  display: none;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  padding-right: 18px;
+}
+
+.panel-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #b44374;
+}
+
+.panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.panel-section.hidden {
+  display: none;
+}
+
+.panel-hint {
+  font-size: 11px;
+  color: #845269;
+  line-height: 1.35;
+}
+
+.panel-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7c3f5b;
+}
+
+.panel-user-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-link-btn {
+  border: 0;
+  background: transparent;
+  color: #b8537f;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mini-link-btn:hover {
+  text-decoration: underline;
+}
+
+.panel-input {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 10px;
+  border: 1.5px solid #ecc0d2;
+  background: #fff;
+  color: #4f2a3c;
+  font-size: 12px;
+  outline: none;
+}
+
+.panel-input:focus {
+  border-color: #e278a4;
+}
+
+.food-row,
+.meal-row,
+.panel-btn-row {
+  display: flex;
+  gap: 5px;
+}
+
+.food-chip,
+.meal-btn {
+  flex: 1;
+  border: 1.5px solid #efc2d4;
+  background: #fff;
+  color: #7c405c;
+  border-radius: 10px;
+  padding: 5px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.food-chip.selected {
+  background: #ffe1ee;
+  border-color: #e57da8;
+  color: #9e3262;
+}
+
+.meal-btn {
+  background: linear-gradient(135deg, #5cc58e, #3aa972);
+  border-color: #3aa972;
+  color: #fff;
+}
+
+.meal-btn.confirmed {
+  background: #e6f7ef;
+  border-color: #82cfa8;
+  color: #21734b;
+}
+
+.panel-btn {
+  flex: 1;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.panel-btn.full {
+  width: 100%;
+}
+
+.panel-btn.primary {
+  background: linear-gradient(135deg, #f27aa8, #df5c90);
+  color: #fff;
+}
+
+.panel-btn.secondary {
+  background: #ffe7f1;
+  color: #8f3e63;
+}
+
+.panel-btn:disabled,
+.meal-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.panel-status {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #8a4b67;
+  min-height: 14px;
+  word-break: break-word;
 }
 
 .bubble {
@@ -148,7 +348,7 @@ body {
 
 .quick-notes {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
@@ -202,7 +402,7 @@ body {
 .pet-stage {
   position: relative;
   width: 170px;
-  height: 162px;
+  height: 156px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -215,8 +415,8 @@ body {
 }
 
 .pet-img {
-  max-width: 164px;
-  max-height: 160px;
+  max-width: 162px;
+  max-height: 154px;
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 6px 10px rgba(92, 42, 66, 0.2));
@@ -225,6 +425,10 @@ body {
 
 .pet-img.happy {
   animation: happyBounce 0.7s ease-in-out infinite;
+}
+
+.hidden {
+  display: none !important;
 }
 
 @keyframes popIn {

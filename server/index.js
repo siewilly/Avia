@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
-import { countAdmins } from './repositories/admin.repo.js';
+import { countAdminUsers } from './repositories/user.repo.js';
 
 loadEnv();
 
@@ -18,14 +18,15 @@ server.on('error', (err) => {
 server.listen(config.PORT, config.HOST, () => {
   console.log('Avia Feeding Center (Node.js + SQLite + SSE) is running:');
   console.log(`  - 資料庫檔案:                   ${config.DB_PATH}`);
-  console.log(`  - 觀眾互動首頁 + 管理員控制台: http://localhost:${config.PORT}/`);
-  console.log(`  - OBS 透明桌寵來源:           http://localhost:${config.PORT}/obs/`);
-  console.log(`  - 首頁嵌入模式預覽:           http://localhost:${config.PORT}/obs/?embed=home`);
+  console.log(`  - 觀眾互動首頁:                 http://localhost:${config.PORT}/`);
+  console.log(`  - 管理員專屬回報與推播頁:       http://localhost:${config.PORT}/avia/`);
+  console.log(`  - OBS 透明桌寵來源:             http://localhost:${config.PORT}/obs/`);
+  console.log(`  - 首頁嵌入模式預覽:             http://localhost:${config.PORT}/obs/?embed=home`);
 
-  if (countAdmins(db) === 0) {
+  if (countAdminUsers(db) === 0) {
     console.log('');
-    console.log('  [提示] 尚未建立管理員帳號，請執行：');
-    console.log('    npm run create-admin -- <email> <password>');
+    console.log('  [提示] 尚未授予任何管理員帳號，請先註冊帳號後執行：');
+    console.log('    npm run grant-admin -- <已註冊帳號>');
   }
 });
 

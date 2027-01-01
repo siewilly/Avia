@@ -4,8 +4,8 @@ export async function fetchAdminSession() {
   return apiGet('/api/admin/me');
 }
 
-export async function loginAdmin(email, password) {
-  return apiPost('/api/admin/login', { email, password });
+export async function loginAdmin(username, password) {
+  return apiPost('/api/admin/login', { username, password });
 }
 
 export async function logoutAdmin() {

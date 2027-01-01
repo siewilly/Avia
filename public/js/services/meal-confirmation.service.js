@@ -4,6 +4,6 @@ export async function fetchTodayConfirmations() {
   return apiGet('/api/confirmations/today');
 }
 
-export async function confirmMeal(mealId) {
-  return apiPost('/api/admin/confirmations', { mealId });
+export async function confirmMeal(mealId, note = '') {
+  return apiPost('/api/admin/confirmations', { mealId, note });
 }
