@@ -30,7 +30,17 @@ body {
   transform: scaleX(var(--facing, 1));
 }
 
+body.embed-home #stage {
+  touch-action: none;
+}
+
 body.embed-home #pet {
-  width: min(62vw, 82vh);
-  bottom: 4%;
+  width: min(45vw, 76vh);
+  max-width: 210px;
+  bottom: 9%;
+  cursor: grab;
+}
+
+body.embed-home.is-rubbing #pet {
+  cursor: grabbing;
 }

@@ -168,9 +168,17 @@ function listPublicRoutes(dir, prefix = '') {
   fakeNow = 13000; rafCbs.shift()(13000);
   assert.equal(anim.getState().mode, 'happy');
   assert.equal(sounds, 3);
+  // Test level-up celebration queued while in happy
+  anim.triggerCelebration();
+  assert.equal(anim.getState().pendingCelebrations, 1);
+  fakeNow = 15000; rafCbs.shift()(15000);
+  assert.equal(anim.getState().mode, 'happy');
+  assert.equal(anim.getState().pendingCelebrations, 0);
+  fakeNow = 17000; rafCbs.shift()(17000);
+  assert.equal(anim.getState().mode, 'idle');
   delete globalThis.window;
   delete globalThis.Image;
-  console.log('PASS 4: pet-animator.js eat priority & queue regression');
+  console.log('PASS 4: pet-animator.js eat priority, queue, and celebration regression');
 }
 
 // 5. Full API + Registration + Login Lockout + User/IP Quotas + SSE + Admin Auth integration test
@@ -573,6 +581,193 @@ try {
   } finally {
     iSse.close();
     await intApp.close();
+  }
+}
+
+// 14. Affection system test (favorite food, daily caps, streak, level-up SSE, no decay)
+{
+  let affNow = Date.parse('2027-01-01T17:00:00+08:00');
+  const aApp = createApp({
+    configOverrides: { DB_PATH: ':memory:', HOST: '127.0.0.1', PORT: 0 },
+    secret: 'test-secret-key-for-affection-01234567890',
+    nowFn: () => affNow,
+  });
+  await new Promise((resolve) => aApp.server.listen(0, '127.0.0.1', resolve));
+  const aUrl = `http://127.0.0.1:${aApp.server.address().port}`;
+  const aObsSse = collectSseEvents(`${aUrl}/api/events/stream?channel=obs`);
+  const aPubSse = collectSseEvents(`${aUrl}/api/events/stream?channel=public`);
+
+  try {
+    await Promise.all([aObsSse.ready, aPubSse.ready]);
+
+    const reg = await fetch(`${aUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'bond_user', nickname: '羈絆測試員', password: 'password1' }),
+    });
+    assert.equal(reg.status, 201);
+    const cookie = `avia_user_sid=${extractCookieValue(reg, 'avia_user_sid').value}`;
+
+    const qInit = await (await fetch(`${aUrl}/api/quota`, { headers: { Cookie: cookie } })).json();
+    assert.ok(qInit.favoriteFoodId);
+    assert.equal(qInit.affection.level, 1);
+    assert.equal(qInit.affection.totalPoints, 0);
+
+    // Day 1: first feed with favorite food + message => 20 + 8 + 4 + 2 = 34 pts
+    const f1 = await (
+      await fetch(`${aUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ food: qInit.favoriteFoodId, message: '今天也吃飽！' }),
+      })
+    ).json();
+    assert.equal(f1.affection.gainedPoints, 34);
+    assert.equal(f1.affection.isFavoriteFood, true);
+    assert.equal(f1.affection.status.streakDays, 1);
+    assert.equal(f1.event.levelTitle, '初來乍到');
+    await waitForEvent(aPubSse.events, 'leaderboard');
+
+    // Day 1: 2nd feed (fav + message => 8 + 4 + 2 = 14, total 48)
+    affNow += 181000;
+    const f2 = await (
+      await fetch(`${aUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ food: qInit.favoriteFoodId, message: '再吃一口' }),
+      })
+    ).json();
+    assert.equal(f2.affection.gainedPoints, 14);
+    assert.equal(f2.affection.status.dailyPoints, 48);
+
+    // Day 1: 12 pets => capped by pet daily cap (10 pts => total 58)
+    for (let i = 0; i < 12; i += 1) {
+      const pRes = await (
+        await fetch(`${aUrl}/api/pets`, { method: 'POST', headers: { Cookie: cookie } })
+      ).json();
+      if (i < 10) assert.equal(pRes.affection.gainedPoints, 1);
+      else assert.equal(pRes.affection.gainedPoints, 0);
+      affNow += 11000;
+    }
+
+    // Day 1: 3rd feed capped by daily total cap 60 => only +2 pts
+    affNow += 181000;
+    const f3 = await (
+      await fetch(`${aUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ food: qInit.favoriteFoodId, message: '滿分測試' }),
+      })
+    ).json();
+    assert.equal(f3.affection.gainedPoints, 2);
+    assert.equal(f3.affection.status.dailyPoints, 60);
+    assert.equal(f3.affection.status.totalPoints, 60);
+    assert.equal(f3.affection.dailyCapReached, true);
+
+    // Day 2: consecutive streak = 2 (+3 bonus), seed to 140 first to test Lv.1 -> Lv.2 level_up SSE
+    aApp.db.prepare('UPDATE user_affection SET total_points = 140, level = 1').run();
+    affNow = Date.parse('2027-01-02T17:00:00+08:00');
+    const qDay2 = await (await fetch(`${aUrl}/api/quota`, { headers: { Cookie: cookie } })).json();
+    const d2Feed = await (
+      await fetch(`${aUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ food: qDay2.favoriteFoodId }),
+      })
+    ).json();
+    // 20 (first) + 8 (base) + 4 (fav) + 3 (streak 2) = 35
+    assert.equal(d2Feed.affection.gainedPoints, 35);
+    assert.equal(d2Feed.affection.status.streakDays, 2);
+    assert.equal(d2Feed.affection.leveledUp, true);
+    assert.equal(d2Feed.affection.status.level, 2);
+    assert.equal(d2Feed.affection.status.title, '眼熟小夥伴');
+    await waitForEvent(aObsSse.events, 'level_up');
+
+    // Skip Day 3 -> Day 4: streak resets to 1, totalPoints NEVER decreases
+    const pointsBeforeGap = d2Feed.affection.status.totalPoints;
+    affNow = Date.parse('2027-01-04T17:00:00+08:00');
+    const d4Feed = await (
+      await fetch(`${aUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ food: '日常飼料' }),
+      })
+    ).json();
+    assert.equal(d4Feed.affection.status.streakDays, 1);
+    assert.ok(d4Feed.affection.status.totalPoints > pointsBeforeGap);
+
+    // Leaderboard & recent feeds include level title
+    const lb = await (await fetch(`${aUrl}/api/affection/leaderboard`)).json();
+    assert.equal(lb.entries.length, 1);
+    assert.equal(lb.entries[0].nickname, '羈絆測試員');
+    assert.equal(lb.entries[0].level, 2);
+    assert.equal(lb.entries[0].title, '眼熟小夥伴');
+
+    const recent = await (await fetch(`${aUrl}/api/feeds`)).json();
+    assert.equal(recent.entries[0].levelTitle, '眼熟小夥伴');
+
+    console.log('PASS 14: Affection favorite food, daily caps (10 pet / 60 total), streak, no decay, level_up SSE, and leaderboard');
+  } finally {
+    aObsSse.close();
+    aPubSse.close();
+    await aApp.close();
+  }
+}
+
+// 15. Interactive stroking gesture test (embed-petting.js)
+{
+  const listeners = {};
+  const posted = [];
+  let happyCalls = 0;
+  let rubbingCalls = 0;
+  let fakeNow = 0;
+  const parentWin = { postMessage: (msg) => posted.push(msg) };
+  globalThis.window = {
+    location: { origin: 'http://localhost:5000' },
+    parent: parentWin,
+  };
+  globalThis.performance = { now: () => fakeNow };
+  globalThis.document = undefined;
+
+  const stageEl = {
+    addEventListener: (ev, fn) => { listeners[ev] = fn; },
+    setPointerCapture: () => {},
+  };
+  const petEl = {
+    getBoundingClientRect: () => ({ left: 100, right: 260, top: 40, bottom: 200 }),
+  };
+  const animator = {
+    triggerHappy: () => { happyCalls += 1; },
+    notifyRubbing: () => { rubbingCalls += 1; },
+  };
+
+  const { initEmbedPetting } = await import('../public/obs/js/embed-petting.js');
+  const gesture = initEmbedPetting({ stageEl, petEl, animator });
+  try {
+    // Single tap must NOT complete a pet; should emit tap hint instead
+    listeners.pointerdown({ pointerType: 'touch', pointerId: 1, clientX: 150, clientY: 120 });
+    listeners.pointerup({ pointerType: 'touch', pointerId: 1, clientX: 152, clientY: 120 });
+    assert.equal(happyCalls, 0);
+    assert.ok(posted.some((m) => m.type === 'AVIA_PET_TAP_HINT'));
+    assert.equal(posted.some((m) => m.type === 'AVIA_PET_COMPLETE'), false);
+
+    // Back-and-forth strokes across pet hitbox complete once
+    posted.length = 0;
+    fakeNow = 100;
+    listeners.pointerdown({ pointerType: 'mouse', button: 0, pointerId: 2, clientX: 120, clientY: 120 });
+    for (let i = 0; i < 12; i += 1) {
+      const x = i % 2 === 0 ? 160 : 120;
+      listeners.pointermove({ pointerType: 'mouse', pointerId: 2, clientX: x, clientY: 120 });
+      fakeNow += 40;
+    }
+    listeners.pointerup({ pointerType: 'mouse', pointerId: 2, clientX: 120, clientY: 120 });
+    assert.equal(happyCalls, 1);
+    assert.ok(rubbingCalls > 0);
+    assert.ok(posted.some((m) => m.type === 'AVIA_PET_COMPLETE'));
+    console.log('PASS 15: Interactive stroking gesture requires back-and-forth rubbing');
+  } finally {
+    gesture.destroy();
+    delete globalThis.window;
+    delete globalThis.document;
   }
 }
 

@@ -8,6 +8,7 @@ export function startObsLiveListener({ animator, reminderEl }) {
   const closeSse = connectSse('obs', {
     feed: () => animator.triggerFeed(),
     pet: () => animator.triggerHappy(),
+    level_up: () => animator.triggerCelebration(),
     meal_confirmed: (payload) => {
       if (payload?.confirmations) {
         mealReminder.applyConfirmations(payload.dayKey, payload.confirmations);

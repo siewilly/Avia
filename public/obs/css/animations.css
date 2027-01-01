@@ -17,3 +17,28 @@
 #pet.happy {
   animation: aviaHappyBounce 0.72s ease-in-out 2;
 }
+
+@keyframes petHeartFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -75%) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -210%) scale(1.25);
+  }
+}
+
+.pet-heart {
+  position: fixed;
+  font-size: 20px;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  z-index: 20;
+  animation: petHeartFloat 0.9s ease-out forwards;
+}

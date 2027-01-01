@@ -26,10 +26,6 @@ header {
 }
 
 .hero {
-  display: grid;
-  grid-template-columns: 1fr 220px;
-  gap: 18px;
-  align-items: center;
   background: linear-gradient(120deg, #fff, var(--pale));
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -92,13 +88,8 @@ h1 {
 }
 
 @media (max-width: 700px) {
-  .hero,
   .grid {
     grid-template-columns: 1fr;
-  }
-
-  .peticon {
-    height: 120px;
   }
 
   .wrap {

@@ -8,6 +8,7 @@ import { createIntegrationDispatcher } from './integrations/dispatcher.js';
 import { createEventBus } from './realtime/event-bus.js';
 import { findAdminByEmail, upsertAdmin } from './repositories/admin.repo.js';
 import { createAdminRoutes } from './routes/admin.routes.js';
+import { createAffectionRoutes } from './routes/affection.routes.js';
 import { createConfirmationRoutes } from './routes/confirmation.routes.js';
 import { createEventsRoutes } from './routes/events.routes.js';
 import { createFeedRoutes } from './routes/feed.routes.js';
@@ -48,6 +49,7 @@ export function createApp({
     ...createFeedRoutes({ db, config, secret, eventBus, integrations, nowFn, isAnytimeFeedEnabled }),
     ...createPetRoutes({ db, config, secret, eventBus, integrations, nowFn }),
     ...createConfirmationRoutes({ db, nowFn }),
+    ...createAffectionRoutes({ db }),
     ...createAdminRoutes({ db, config, eventBus, integrations, nowFn }),
     ...createEventsRoutes({ eventBus }),
     ...(config.INTEGRATION_API_KEY

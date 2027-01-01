@@ -11,9 +11,9 @@ import { fetchQuota } from '../services/feed.service.js';
 const TICK_MS = 1000;
 const SYNC_INTERVAL_MS = 30000;
 
-export function createQuotaBanner() {
+export function createQuotaBanner({ onQuotaSync } = {}) {
   const feedBtn = $('feedBtn');
-  const petBtn = $('petBtn');
+  const petQuotaBadge = $('petQuotaBadge');
   const quotaEl = $('quota');
   const previewToggleBox = $('previewToggleBox');
   const previewAnytimeCheck = $('previewAnytimeCheck');
@@ -23,7 +23,6 @@ export function createQuotaBanner() {
   let previewMode = false;
   let anytimeFeed = false;
   let feedSubmitting = false;
-  let petSubmitting = false;
   let feedQuota = null;
   let petQuota = null;
   let serverOffsetMs = 0;
@@ -68,6 +67,9 @@ export function createQuotaBanner() {
     petQuota = data.pet || null;
     lastMealId = data.meal?.id || null;
     lastSyncedAt = Date.now();
+    if (typeof onQuotaSync === 'function') {
+      onQuotaSync(data);
+    }
     render();
   }
 
@@ -105,6 +107,31 @@ export function createQuotaBanner() {
     }
   }
 
+  function getPetAvailability() {
+    const now = getNow();
+    if (!authenticated) {
+      return { authenticated: false, canPet: false, reason: 'unauthenticated', remaining: 0, countdown: '' };
+    }
+    const maxPerDay = petQuota?.maxPerDay ?? MAX_PETS_PER_DAY;
+    const remaining = petQuota ? petQuota.remaining : maxPerDay;
+    const nextPetAt = petQuota?.nextPetAt || null;
+
+    if (remaining <= 0) {
+      return { authenticated: true, canPet: false, reason: 'pet_quota_exhausted', remaining: 0, maxPerDay, countdown: '' };
+    }
+    if (nextPetAt && now < nextPetAt) {
+      return {
+        authenticated: true,
+        canPet: false,
+        reason: 'pet_cooldown',
+        remaining,
+        maxPerDay,
+        countdown: formatCountdown(nextPetAt - now),
+      };
+    }
+    return { authenticated: true, canPet: true, reason: null, remaining, maxPerDay, countdown: '' };
+  }
+
   function render() {
     const now = getNow();
     const realMeal = getActiveMeal(now);
@@ -125,17 +152,15 @@ export function createQuotaBanner() {
         feedBtn.disabled = true;
         feedBtn.textContent = '🥣 請先登入後餵食';
       }
-      if (!petSubmitting) {
-        petBtn.disabled = true;
-        petBtn.textContent = '💗 請先登入後摸摸';
+      if (petQuotaBadge) {
+        petQuotaBadge.textContent = '🔒 登入後撫摸可累積好感度並同步實況';
       }
-      quotaEl.textContent = `請先註冊或登入帳號，即可在 ${scheduleHint} 餵食，以及每日摸摸 Avia！`;
+      quotaEl.textContent = `請先註冊或登入帳號，即可在 ${scheduleHint} 餵食，以及每日撫摸 Avia！`;
       return;
     }
 
     const parts = [];
 
-    // Feed button & summary
     if (!feedSubmitting) {
       if (!activeMeal) {
         hadFeedCooldown = false;
@@ -171,32 +196,28 @@ export function createQuotaBanner() {
       }
     }
 
-    // Pet button & summary
-    if (!petSubmitting) {
-      const maxPerDay = petQuota?.maxPerDay ?? MAX_PETS_PER_DAY;
-      const petRemaining = petQuota ? petQuota.remaining : maxPerDay;
-      const nextPetAt = petQuota?.nextPetAt || null;
-
-      if (petRemaining <= 0) {
-        hadPetCooldown = false;
-        petBtn.disabled = true;
-        petBtn.textContent = `💗 今日已達上限 (0/${maxPerDay})`;
-        parts.push(`今日摸摸 0/${maxPerDay} 次`);
-      } else if (nextPetAt && now < nextPetAt) {
-        hadPetCooldown = true;
-        const cd = formatCountdown(nextPetAt - now);
-        petBtn.disabled = true;
-        petBtn.textContent = `⏳ 摸摸冷卻 ${cd}`;
-        parts.push(`今日摸摸 ${petRemaining}/${maxPerDay} 次（冷卻 ${cd}）`);
-      } else {
-        if (hadPetCooldown) {
-          hadPetCooldown = false;
-          syncFromServer();
-        }
-        petBtn.disabled = false;
-        petBtn.textContent = `💗 摸摸 Avia (${petRemaining}/${maxPerDay})`;
-        parts.push(`今日摸摸 ${petRemaining}/${maxPerDay} 次`);
+    const petAvail = getPetAvailability();
+    if (petAvail.reason === 'pet_quota_exhausted') {
+      hadPetCooldown = false;
+      if (petQuotaBadge) {
+        petQuotaBadge.textContent = `💗 今日摸摸已滿 (0/${petAvail.maxPerDay}) · 仍可自由撫摸`;
       }
+      parts.push(`今日摸摸 0/${petAvail.maxPerDay} 次`);
+    } else if (petAvail.reason === 'pet_cooldown') {
+      hadPetCooldown = true;
+      if (petQuotaBadge) {
+        petQuotaBadge.textContent = `⏳ 摸摸冷卻 ${petAvail.countdown}（剩餘 ${petAvail.remaining}/${petAvail.maxPerDay}）`;
+      }
+      parts.push(`今日摸摸 ${petAvail.remaining}/${petAvail.maxPerDay} 次（冷卻 ${petAvail.countdown}）`);
+    } else {
+      if (hadPetCooldown) {
+        hadPetCooldown = false;
+        syncFromServer();
+      }
+      if (petQuotaBadge) {
+        petQuotaBadge.textContent = `💗 今日摸摸剩餘 ${petAvail.remaining}/${petAvail.maxPerDay} 次`;
+      }
+      parts.push(`今日摸摸 ${petAvail.remaining}/${petAvail.maxPerDay} 次`);
     }
 
     if (parts.length) {
@@ -209,16 +230,6 @@ export function createQuotaBanner() {
     if (feedSubmitting) {
       feedBtn.disabled = true;
       feedBtn.textContent = '正在餵食…';
-    } else {
-      render();
-    }
-  }
-
-  function setPetSubmitting(isSubmitting) {
-    petSubmitting = Boolean(isSubmitting);
-    if (petSubmitting) {
-      petBtn.disabled = true;
-      petBtn.textContent = '正在摸摸…';
     } else {
       render();
     }
@@ -237,6 +248,7 @@ export function createQuotaBanner() {
     applyFullQuota,
     applyFeedQuota,
     applyPetQuota,
+    getPetAvailability,
     syncFromServer,
     setAuthenticated: (flag) => {
       authenticated = Boolean(flag);
@@ -248,7 +260,6 @@ export function createQuotaBanner() {
     },
     refresh: render,
     setFeedSubmitting,
-    setPetSubmitting,
     stop: () => clearInterval(timerId),
   };
 }

@@ -33,6 +33,8 @@ export function createPetAnimator({ petEl, audioPlayer }) {
   let lastFrameAt = 0;
   let lastTickAt = 0;
   let pendingFeeds = 0;
+  let pendingCelebrations = 0;
+  let rubbingUntil = 0;
 
   function setMode(nextMode, now) {
     mode = nextMode;
@@ -84,7 +86,7 @@ export function createPetAnimator({ petEl, audioPlayer }) {
       lastFrameAt = now;
     }
 
-    if (mode === 'walk') {
+    if (mode === 'walk' && now >= rubbingUntil) {
       const dt = lastTickAt ? Math.min((now - lastTickAt) / 1000, 0.05) : 0;
       x += direction * WALK_SPEED_PX_PER_SEC * dt;
       if (x >= maxX) {
@@ -113,6 +115,9 @@ export function createPetAnimator({ petEl, audioPlayer }) {
         pendingFeeds -= 1;
         setMode('eat', now);
         audioPlayer?.play();
+      } else if (mode === 'happy' && pendingCelebrations > 0) {
+        pendingCelebrations -= 1;
+        setMode('happy', now);
       } else if (mode === 'walk') {
         setMode(Math.random() < SLEEP_CHANCE_AFTER_WALK ? 'sleep' : 'idle', now);
       } else if (mode === 'sleep' || mode === 'happy') {
@@ -141,6 +146,19 @@ export function createPetAnimator({ petEl, audioPlayer }) {
     setMode('happy', performance.now());
   }
 
+  function triggerCelebration() {
+    // Queue an extra happy bounce when leveling up during eat or happy
+    if (mode === 'eat' || mode === 'happy') {
+      pendingCelebrations = Math.min(pendingCelebrations + 1, 3);
+      return;
+    }
+    setMode('happy', performance.now());
+  }
+
+  function notifyRubbing(durationMs = 450) {
+    rubbingUntil = Math.max(rubbingUntil, performance.now() + durationMs);
+  }
+
   window.addEventListener('resize', fitX);
   petEl.addEventListener('load', fitX);
 
@@ -150,6 +168,8 @@ export function createPetAnimator({ petEl, audioPlayer }) {
   return {
     triggerFeed,
     triggerHappy,
-    getState: () => ({ mode, frame, pendingFeeds, x, direction }),
+    triggerCelebration,
+    notifyRubbing,
+    getState: () => ({ mode, frame, pendingFeeds, pendingCelebrations, x, direction }),
   };
 }

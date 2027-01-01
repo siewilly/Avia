@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/auth.css">
+  <link rel="stylesheet" href="css/affection.css">
+  <link rel="stylesheet" href="css/pet-stage.css">
   <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
@@ -33,14 +35,25 @@
 
   <main class="wrap">
     <section class="hero">
-      <div>
-        <span class="pill">FREE TO FEED · 免費投餵</span>
-        <h1>歡迎來到 Avia 鼠兔餵食中心！</h1>
-        <p>餵食 Avia、摸摸 Avia，讓鼠兔補充滿滿能量！每位觀眾在早餐、午餐、晚餐時段各有 3 次餵食機會，同一觀眾每 3 分鐘可餵食一次。</p>
+      <span class="pill">FREE TO FEED · 免費投餵</span>
+      <h1>歡迎來到 Avia 鼠兔餵食中心！</h1>
+      <p>餵食 Avia、直接撫摸 Avia，讓鼠兔補充滿滿能量！每位觀眾在早餐、午餐、晚餐時段各有 3 次餵食機會，同一觀眾每 3 分鐘可餵食一次。</p>
+    </section>
+
+    <section class="panel pet-stage-card" id="petStageCard">
+      <div class="pet-stage-top">
+        <span class="pet-stage-hint" id="petStageHint">✋ 按住或滑過 Avia 來回撫摸摸頭</span>
+        <span class="pet-quota-badge" id="petQuotaBadge">💗 載入中…</span>
       </div>
-      <div class="peticon">
-        <iframe id="aviaHomePet" src="obs/?embed=home" title="Avia 動態鼠兔" loading="eager"></iframe>
-        <span class="petcaption">Avia 正在活動中 💗</span>
+      <div class="pet-stage-viewport">
+        <iframe id="aviaHomePet" src="obs/?embed=home" title="Avia 動態鼠兔互動舞台" loading="eager"></iframe>
+        <div class="pet-stage-toast" id="petStageToast"></div>
+        <div class="stroke-meter" id="strokeMeter">
+          <div class="stroke-meter-track">
+            <div class="stroke-meter-fill" id="strokeMeterFill"></div>
+          </div>
+          <span class="stroke-meter-text" id="strokeMeterText">0%</span>
+        </div>
       </div>
     </section>
 
@@ -62,15 +75,17 @@
         </div>
 
         <div class="bound-nickname" id="boundNicknameBox">
-          目前使用暱稱：<b id="boundNicknameText"></b>
-          <span class="tiny" id="boundUsernameText"></span>
+          <div>
+            目前使用暱稱：<b id="boundNicknameText"></b>
+            <span class="tiny" id="boundUsernameText"></span>
+          </div>
+          <div class="affection-box" id="affectionCard"></div>
         </div>
 
         <label class="tiny" for="message">留言（選填）</label>
         <textarea class="field" id="message" rows="2" maxlength="100" placeholder="今天也要好好吃飯喔！"></textarea>
         <div class="row">
           <button id="feedBtn" type="button">🥣 請先登入後餵食</button>
-          <button class="secondary" id="petBtn" type="button">💗 請先登入後摸摸</button>
         </div>
         <div class="status" id="feedStatus">選擇食物並送出餵食，讓 Avia 動起來！</div>
         <div class="tiny" id="quota"></div>
@@ -88,6 +103,10 @@
           <div class="meal"><b>晚餐</b><span>17:00–19:00</span></div>
         </div>
         <p class="tiny">所有時段以台灣時間計算。沒有人餵食時，Avia 會繼續自己走動、休息和睡覺。</p>
+        <h2 class="list-heading">🏆 好感度排行榜 Top 5</h2>
+        <div class="leaderboard-list" id="leaderboardList">
+          <div class="tiny">快來成為第一位上榜的鼠兔飼養員！</div>
+        </div>
         <h2 class="list-heading">💬 最近的餵食紀錄</h2>
         <div class="list" id="publicList">等待大家來餵鼠兔…</div>
       </section>

@@ -1,5 +1,6 @@
 import { MAX_PETS_PER_DAY, PET_COOLDOWN_MS } from '../config/domain.config.js';
 import { getTaipeiDayKey } from '../utils/time.js';
+import { applyPetAffectionInTx } from './affection.repo.js';
 
 function createHttpError(status, code, message, extra = {}) {
   const err = new Error(message);
@@ -109,6 +110,12 @@ export function recordPetWithQuota(
       `)
       .run(userId, ipHash, now);
 
+    const affection = applyPetAffectionInTx(db, {
+      userId,
+      dayKey: petQuota.dayKey,
+      now,
+    });
+
     const updatedPetQuota = getPetQuotaStatus(db, {
       userId,
       ipHash,
@@ -126,6 +133,7 @@ export function recordPetWithQuota(
         createdAt: now,
       },
       petQuota: updatedPetQuota,
+      affection,
     };
   } catch (err) {
     try {

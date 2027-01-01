@@ -4,25 +4,36 @@ import { $, escapeHtml } from '../core/dom.js';
 export function initFoodSelector() {
   const container = $('foodList');
   let selectedFood = FOODS[0]?.id || '日常飼料';
+  let favoriteFoodId = null;
 
-  if (container && FOODS.length) {
-    container.innerHTML = FOODS.map((food, index) => {
-      const selectedClass = index === 0 ? ' selected' : '';
-      return `<div class="food${selectedClass}" data-food="${escapeHtml(food.id)}"><b>${escapeHtml(food.emoji)}</b><small>${escapeHtml(food.label)}</small></div>`;
+  function render() {
+    if (!container || !FOODS.length) return;
+    container.innerHTML = FOODS.map((food) => {
+      const selectedClass = food.id === selectedFood ? ' selected' : '';
+      const favTag = food.id === favoriteFoodId ? '<span class="fav-tag">💗 今日最愛</span>' : '';
+      return `<div class="food${selectedClass}" data-food="${escapeHtml(food.id)}">${favTag}<b>${escapeHtml(food.emoji)}</b><small>${escapeHtml(food.label)}</small></div>`;
     }).join('');
-  }
 
-  const items = container ? container.querySelectorAll('.food') : [];
-  items.forEach((el) => {
-    el.addEventListener('click', () => {
-      selectedFood = el.dataset.food;
-      items.forEach((item) => {
-        item.classList.toggle('selected', item === el);
+    container.querySelectorAll('.food').forEach((el) => {
+      el.addEventListener('click', () => {
+        selectedFood = el.dataset.food;
+        container.querySelectorAll('.food').forEach((item) => {
+          item.classList.toggle('selected', item === el);
+        });
       });
     });
-  });
+  }
+
+  function setFavoriteFood(nextFoodId) {
+    if (nextFoodId === favoriteFoodId) return;
+    favoriteFoodId = nextFoodId || null;
+    render();
+  }
+
+  render();
 
   return {
     getSelectedFood: () => selectedFood,
+    setFavoriteFood,
   };
 }

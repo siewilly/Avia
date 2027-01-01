@@ -8,6 +8,11 @@ import {
 import { getClientIp, readJsonBody } from '../http/request.js';
 import { sendJson } from '../http/response.js';
 import {
+  getAffectionLeaderboard,
+  getDailyFavoriteFoodId,
+  getUserAffectionStatus,
+} from '../repositories/affection.repo.js';
+import {
   getQuotaStatus,
   getRecentFeeds,
   recordFeedWithQuota,
@@ -42,12 +47,15 @@ export function createFeedRoutes({
         now,
       });
 
+      const favoriteFoodId = getDailyFavoriteFoodId(dayKey);
+
       if (!user) {
         sendJson(res, 200, {
           authenticated: false,
           user: null,
           serverNow: now,
           dayKey,
+          favoriteFoodId,
           previewMode: Boolean(config.PREVIEW_MODE),
           anytimeFeed: Boolean(allowAnytime),
           meal: meal
@@ -55,6 +63,7 @@ export function createFeedRoutes({
             : null,
           feed: null,
           pet: null,
+          affection: null,
         });
         return;
       }
@@ -77,17 +86,20 @@ export function createFeedRoutes({
         maxPerDayByIp: config.MAX_PETS_PER_DAY_BY_IP,
         cooldownMs: PET_COOLDOWN_MS,
       });
+      const affection = getUserAffectionStatus(db, { userId: user.id, dayKey });
 
       sendJson(res, 200, {
         authenticated: true,
         user,
         serverNow: now,
         dayKey,
+        favoriteFoodId,
         previewMode: Boolean(config.PREVIEW_MODE),
         anytimeFeed: Boolean(allowAnytime),
         meal: feed.meal,
         feed,
         pet,
+        affection,
       });
     },
 
@@ -131,6 +143,17 @@ export function createFeedRoutes({
         });
 
         eventBus.broadcast(['public', 'obs'], 'feed', result.event);
+        if (result.affection?.gainedPoints > 0) {
+          eventBus.broadcast(['public'], 'leaderboard', {
+            entries: getAffectionLeaderboard(db),
+          });
+        }
+        if (result.affection?.leveledUp) {
+          eventBus.broadcast(['obs'], 'level_up', {
+            level: result.affection.status.level,
+            title: result.affection.status.title,
+          });
+        }
         integrations?.emitFeed(result.event);
         sendJson(res, 201, result);
       } catch (err) {

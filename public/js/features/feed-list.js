@@ -19,7 +19,10 @@ export function createFeedList({ limit = RECENT_FEED_LIMIT } = {}) {
             const timeText = formatTaipeiTime(entry.createdAt);
             const message = escapeHtml(entry.message || '');
             const metaParts = [mealLabel, timeText, message].filter(Boolean);
-            return `<div class="item"><b>${nickname}</b> 餵了 Avia <b>${food}</b><div class="tiny">${metaParts.join(' · ')}</div></div>`;
+            const badge = entry.levelTitle
+              ? `<span class="level-badge">${escapeHtml(entry.levelIcon || '🌱')} Lv.${Number(entry.level || 1)} ${escapeHtml(entry.levelTitle)}</span>`
+              : '';
+            return `<div class="item">${badge}<b>${nickname}</b> 餵了 Avia <b>${food}</b><div class="tiny">${metaParts.join(' · ')}</div></div>`;
           })
           .join('')
       : '等待大家來餵鼠兔…';

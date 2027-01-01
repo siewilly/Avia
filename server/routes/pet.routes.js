@@ -1,6 +1,7 @@
 import { MAX_PETS_PER_DAY, PET_COOLDOWN_MS } from '../config/domain.config.js';
 import { getClientIp } from '../http/request.js';
 import { sendJson } from '../http/response.js';
+import { getAffectionLeaderboard } from '../repositories/affection.repo.js';
 import { recordPetWithQuota } from '../repositories/pet.repo.js';
 import { hashIp } from '../security/crypto.js';
 import { getAuthenticatedUser } from '../security/user-session.js';
@@ -35,11 +36,23 @@ export function createPetRoutes({ db, config, secret, eventBus, integrations, no
         });
         const petPayload = { createdAt: result.event.createdAt };
         eventBus.broadcast(['obs'], 'pet', petPayload);
+        if (result.affection?.gainedPoints > 0) {
+          eventBus.broadcast(['public'], 'leaderboard', {
+            entries: getAffectionLeaderboard(db),
+          });
+        }
+        if (result.affection?.leveledUp) {
+          eventBus.broadcast(['obs'], 'level_up', {
+            level: result.affection.status.level,
+            title: result.affection.status.title,
+          });
+        }
         integrations?.emitPet(petPayload);
         sendJson(res, 201, {
           ok: true,
           createdAt: result.event.createdAt,
           petQuota: result.petQuota,
+          affection: result.affection,
         });
       } catch (err) {
         if (err.status && err.status < 500) {

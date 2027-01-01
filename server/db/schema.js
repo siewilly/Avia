@@ -108,5 +108,21 @@ export function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires_at
       ON admin_sessions (expires_at);
+
+    CREATE TABLE IF NOT EXISTS user_affection (
+      user_id INTEGER PRIMARY KEY,
+      total_points INTEGER NOT NULL DEFAULT 0 CHECK (total_points >= 0),
+      level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
+      streak_days INTEGER NOT NULL DEFAULT 0 CHECK (streak_days >= 0),
+      last_feed_day TEXT,
+      daily_day_key TEXT,
+      daily_points INTEGER NOT NULL DEFAULT 0 CHECK (daily_points >= 0),
+      daily_pet_points INTEGER NOT NULL DEFAULT 0 CHECK (daily_pet_points >= 0),
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_affection_leaderboard
+      ON user_affection (total_points DESC, updated_at ASC);
   `);
 }

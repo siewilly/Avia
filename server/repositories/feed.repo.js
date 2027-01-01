@@ -8,6 +8,7 @@ import {
   RECENT_FEED_LIMIT,
 } from '../config/domain.config.js';
 import { getActiveMeal, getTaipeiDayKey } from '../utils/time.js';
+import { applyFeedAffectionInTx, resolveLevelInfo } from './affection.repo.js';
 
 function createHttpError(status, code, message, extra = {}) {
   const err = new Error(message);
@@ -174,6 +175,14 @@ export function recordFeedWithQuota(
         now
       );
 
+    const affection = applyFeedAffectionInTx(db, {
+      userId,
+      dayKey: quota.dayKey,
+      food: cleanFood,
+      hasMessage: cleanMessage.length > 0,
+      now,
+    });
+
     const updatedQuota = getQuotaStatus(db, {
       userId,
       ipHash,
@@ -194,9 +203,13 @@ export function recordFeedWithQuota(
         message: cleanMessage,
         meal: quota.meal.id,
         mealLabel: quota.meal.label,
+        level: affection.status.level,
+        levelIcon: affection.status.icon,
+        levelTitle: affection.status.title,
         createdAt: now,
       },
       feedQuota: updatedQuota,
+      affection,
     };
   } catch (err) {
     try {
@@ -210,19 +223,37 @@ export function recordFeedWithQuota(
 
 export function getRecentFeeds(db, limit = RECENT_FEED_LIMIT) {
   const safeLimit = Math.max(1, Math.min(Number(limit) || RECENT_FEED_LIMIT, 100));
-  return db
+  const rows = db
     .prepare(`
       SELECT
-        id,
-        food,
-        nickname,
-        message,
-        meal_id AS meal,
-        meal_label AS mealLabel,
-        created_at AS createdAt
-      FROM feed_events
-      ORDER BY created_at DESC, id DESC
+        fe.id,
+        fe.food,
+        fe.nickname,
+        fe.message,
+        fe.meal_id AS meal,
+        fe.meal_label AS mealLabel,
+        fe.created_at AS createdAt,
+        COALESCE(ua.total_points, 0) AS totalPoints
+      FROM feed_events fe
+      LEFT JOIN user_affection ua ON ua.user_id = fe.user_id
+      ORDER BY fe.created_at DESC, fe.id DESC
       LIMIT ?
     `)
     .all(safeLimit);
+
+  return rows.map((row) => {
+    const levelInfo = resolveLevelInfo(row.totalPoints);
+    return {
+      id: row.id,
+      food: row.food,
+      nickname: row.nickname,
+      message: row.message,
+      meal: row.meal,
+      mealLabel: row.mealLabel,
+      level: levelInfo.level,
+      levelIcon: levelInfo.icon,
+      levelTitle: levelInfo.title,
+      createdAt: row.createdAt,
+    };
+  });
 }

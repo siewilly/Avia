@@ -1,0 +1,130 @@
+.pet-stage-card {
+  margin-top: 16px;
+  padding: 16px 18px 18px;
+  background: linear-gradient(180deg, #fff, #fff4f8);
+}
+
+.pet-stage-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pet-stage-hint {
+  font-size: 13px;
+  font-weight: 700;
+  color: #b65e80;
+}
+
+.pet-quota-badge {
+  display: inline-block;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: #ffe9f1;
+  border: 1px solid #f4cad9;
+  color: #8c5268;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pet-stage-viewport {
+  position: relative;
+  height: 250px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: radial-gradient(circle at 50% 62%, #fff 0 28%, #fae0ea 82%);
+  touch-action: none;
+}
+
+.pet-stage-viewport iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  display: block;
+}
+
+.pet-stage-toast {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: #ffffffeb;
+  border: 1px solid #f1cad9;
+  color: #8e4c65;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 4px 14px #8b65721a;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 4;
+}
+
+.pet-stage-toast.show {
+  opacity: 1;
+}
+
+.stroke-meter {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  width: min(260px, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: #ffffffd9;
+  border: 1px solid #f3d2df;
+  pointer-events: none;
+  opacity: 0.72;
+  transition: opacity 0.2s ease;
+  z-index: 3;
+}
+
+.stroke-meter.active {
+  opacity: 1;
+  box-shadow: 0 3px 12px #e88eae33;
+}
+
+.stroke-meter-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 99px;
+  background: #f6e4eb;
+  overflow: hidden;
+}
+
+.stroke-meter-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #f3a6c2, #e46e9a);
+  transition: width 0.06s linear;
+}
+
+.stroke-meter-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: #a45172;
+  min-width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 700px) {
+  .pet-stage-viewport {
+    height: 205px;
+  }
+}

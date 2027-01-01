@@ -11,3 +11,7 @@ export function notifyPreviewFeed() {
 export function notifyPreviewHappy() {
   postToPreviewPet('AVIA_HAPPY');
 }
+
+export function notifyPreviewCelebrate() {
+  postToPreviewPet('AVIA_CELEBRATE');
+}
