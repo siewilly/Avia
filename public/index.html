@@ -46,6 +46,11 @@
   </header>
 
   <main class="wrap">
+    <div class="perm-ban-box" id="permBanBanner" role="alert" style="display:none">
+      <div class="perm-ban-title">⛔ 因為你多次違反規定，所以我們決定封禁你</div>
+      <div class="perm-ban-detail" id="permBanBannerDetail"></div>
+    </div>
+
     <section class="hero">
       <span class="pill">FREE TO FEED · 免費投餵</span>
       <h1>歡迎來到 Avia 鼠兔餵食中心！</h1>
@@ -95,6 +100,7 @@
             目前使用暱稱：<b id="boundNicknameText"></b>
             <span class="tiny" id="boundUsernameText"></span>
           </div>
+          <div class="user-ban-notice" id="userBanNotice" role="alert" style="display:none"></div>
           <div class="affection-box" id="affectionCard"></div>
         </div>
 

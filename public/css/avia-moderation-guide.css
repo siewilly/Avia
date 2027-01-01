@@ -1,0 +1,389 @@
+/* Ban Moderation Controls & Modal */
+.avia-ban-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #ffe3e3;
+  color: #b42318;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.avia-perm-ban-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: #c92a2a;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.avia-strike-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #fff3bf;
+  color: #9c6500;
+  border: 1px solid #ffe066;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.avia-ban-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 15px;
+  background: #fff8f8;
+  border: 1px solid #f5c6c6;
+  flex-wrap: wrap;
+}
+
+.avia-ban-card.permanent {
+  background: linear-gradient(135deg, #fff1f1, #ffe6e6);
+  border-color: #e67c7c;
+}
+
+.avia-ban-reason {
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.85);
+  border-left: 3px solid #e03131;
+  color: #8a1c1c;
+  font-size: 12px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.avia-modal-strike {
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #fff8e1;
+  border: 1px solid #ffe08a;
+  color: #8a5a00;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.avia-modal-strike.danger {
+  background: #ffe3e3;
+  border-color: #e03131;
+  color: #a61e1e;
+}
+
+.avia-user-points.negative {
+  color: #c92a2a;
+}
+
+.avia-user-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+
+button.avia-mini-ban {
+  padding: 4px 9px;
+  font-size: 11px;
+  border-radius: 99px;
+  background: #ffe5e5;
+  color: #b42318;
+  border: 1px solid #f5bcbc;
+  box-shadow: none;
+}
+
+button.avia-mini-ban:hover:not(:disabled) {
+  background: #ffd1d1;
+  box-shadow: none;
+}
+
+button.avia-mini-unban {
+  padding: 4px 9px;
+  font-size: 11px;
+  border-radius: 99px;
+  background: #e6f7ef;
+  color: #1f6f4a;
+  border: 1px solid #b1e0c7;
+  box-shadow: none;
+}
+
+.avia-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(56, 32, 43, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.avia-modal-backdrop.hidden {
+  display: none;
+}
+
+.avia-modal {
+  width: 100%;
+  max-width: 400px;
+  background: #fff;
+  border-radius: 22px;
+  border: 1.5px solid #f3cedd;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(70, 28, 46, 0.28);
+}
+
+.avia-modal h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: #9e2a2b;
+}
+
+.avia-modal-target {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+
+.avia-modal-warn {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #fff1f0;
+  border: 1px solid #f5c2c0;
+  color: #9e2a2b;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+.avia-ban-days-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+
+button.avia-day-btn {
+  padding: 9px 8px;
+  border-radius: 12px;
+  background: #f5eff2;
+  color: #6b535e;
+  border: 1.5px solid #eadde3;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+button.avia-day-btn.selected {
+  background: #ffe3e3;
+  color: #b42318;
+  border-color: #e67c7c;
+}
+
+.avia-modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.avia-modal-actions button {
+  flex: 1;
+}
+
+button.avia-danger-btn {
+  background: linear-gradient(135deg, #e55353, #c92a2a);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(201, 42, 42, 0.25);
+}
+
+/* Novice Admin Guide Tab */
+.avia-guide-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.avia-guide-intro {
+  background: linear-gradient(145deg, #fff9fc 0%, #fff2f7 100%);
+  border-color: #f4cadb;
+}
+
+.avia-guide-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.avia-guide-mini-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #f2dce5;
+}
+
+.avia-guide-mini-item strong {
+  font-size: 13px;
+  color: #9e3f69;
+}
+
+.avia-guide-mini-item span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #7c5666;
+}
+
+.avia-guide-step-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.avia-step-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f29ab9, #e1729d);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 5px 12px rgba(225, 114, 157, 0.3);
+}
+
+.avia-guide-list {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #5b3b49;
+}
+
+.avia-guide-list code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #fff0f6;
+  border: 1px solid #f2dce5;
+  color: #a4416b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.avia-guide-callout {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #faf6f8;
+  border: 1px solid #ebd9e1;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #654554;
+}
+
+.avia-guide-callout.blush {
+  background: #fff3f8;
+  border-color: #f3c4d7;
+  color: #7c3b57;
+}
+
+.avia-guide-callout.mint {
+  background: #f0fbf5;
+  border-color: #bae5cc;
+  color: #266043;
+}
+
+.avia-guide-callout.amber {
+  background: #fff9ef;
+  border-color: #f0d7a8;
+  color: #7a5422;
+}
+
+.avia-guide-jump-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.avia-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.avia-faq-item {
+  border-radius: 14px;
+  background: #fff9fc;
+  border: 1px solid #f2dce5;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.avia-faq-item[open] {
+  border-color: #e9b5ca;
+  background: #fff;
+}
+
+.avia-faq-item summary {
+  padding: 12px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #6c3b50;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.avia-faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.avia-faq-item summary::after {
+  content: "＋";
+  color: #c96890;
+  font-size: 16px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.avia-faq-item[open] summary::after {
+  content: "－";
+}
+
+.avia-faq-item p {
+  margin: 0;
+  padding: 0 14px 13px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #6b4e5a;
+  border-top: 1px dashed #f2dce5;
+  padding-top: 10px;
+}
+
+@media (max-width: 560px) {
+  .avia-guide-mini-grid {
+    grid-template-columns: 1fr;
+  }
+}

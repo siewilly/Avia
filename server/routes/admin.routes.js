@@ -13,12 +13,11 @@ import {
   getLatestDayFeedback,
   resetDayConfirmations,
 } from '../repositories/meal-confirmation.repo.js';
+import { listBannedUsers, PERMANENT_BAN_MESSAGE } from '../repositories/moderation.repo.js';
 import {
   countPushSubscriptions,
-  deletePushSubscription,
   getOwnerPreferences,
   updateOwnerPreferences,
-  upsertPushSubscription,
 } from '../repositories/reminder.repo.js';
 import {
   clearFailedLogins,
@@ -29,9 +28,9 @@ import {
   recordFailedLogin,
   updateLastLogin,
 } from '../repositories/user.repo.js';
+import { createAdminGuard } from '../security/admin-guard.js';
 import { buildSetCookie, parseCookies } from '../security/cookies.js';
 import { hashIp, verifyPassword } from '../security/crypto.js';
-import { getAuthenticatedUser } from '../security/user-session.js';
 import { getTaipeiDayKey } from '../utils/time.js';
 
 export function createAdminRoutes({
@@ -40,62 +39,12 @@ export function createAdminRoutes({
   secret,
   eventBus,
   integrations,
-  vapid,
   reminderScheduler,
   nowFn,
 }) {
-  function getSessionUser(req, now) {
-    return getAuthenticatedUser(req, {
-      db,
-      cookieName: config.USER_COOKIE_NAME,
-      now,
-    });
-  }
-
-  function requireAdmin(req, res, now) {
-    const user = getSessionUser(req, now);
-    if (!user) {
-      sendJson(res, 401, { error: '請先登入管理員帳號', code: 'UNAUTHORIZED' });
-      return null;
-    }
-    if (!user.isAdmin) {
-      sendJson(res, 403, { error: '此帳號沒有管理員權限', code: 'FORBIDDEN' });
-      return null;
-    }
-    return user;
-  }
+  const { getSessionUser, requireAdmin } = createAdminGuard({ db, config });
 
   return {
-    'GET /api/push/vapid-public-key': (_req, res) => {
-      sendJson(res, 200, { publicKey: vapid?.publicKey || '' });
-    },
-
-    'POST /api/push/subscribe': async (req, res) => {
-      const now = nowFn();
-      const user = getSessionUser(req, now);
-      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
-      const sub = body.subscription || body;
-      upsertPushSubscription(db, {
-        role: 'viewer',
-        adminId: null,
-        userId: user?.id || null,
-        endpoint: sub.endpoint,
-        p256dh: sub.keys?.p256dh,
-        auth: sub.keys?.auth,
-        deviceLabel: body.deviceLabel || req.headers['user-agent'] || '',
-        now,
-      });
-      sendJson(res, 201, { ok: true, subscriptionCount: countPushSubscriptions(db, 'viewer') });
-    },
-
-    'POST /api/push/unsubscribe': async (req, res) => {
-      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
-      if (body.endpoint) {
-        deletePushSubscription(db, body.endpoint);
-      }
-      sendJson(res, 200, { ok: true, subscriptionCount: countPushSubscriptions(db, 'viewer') });
-    },
-
     'GET /api/admin/me': (req, res) => {
       const user = getSessionUser(req, nowFn());
       if (!user || !user.isAdmin) {
@@ -138,6 +87,16 @@ export function createAdminRoutes({
       if (!account || !verifyPassword(password, account.passwordHash)) {
         recordFailedLogin(db, { ipHash, username, now });
         sendJson(res, 401, { error: '帳號或密碼錯誤', code: 'INVALID_CREDENTIALS' });
+        return;
+      }
+
+      if (account.isPermanentlyBanned) {
+        sendJson(res, 403, {
+          error: PERMANENT_BAN_MESSAGE,
+          code: 'ACCOUNT_PERMANENTLY_BANNED',
+          banReason: account.banReason || '',
+          banCount: Number(account.banCount || 3),
+        });
         return;
       }
 
@@ -293,7 +252,8 @@ export function createAdminRoutes({
       sendJson(res, 200, {
         dayKey,
         leaderboard: getAffectionLeaderboard(db, 10),
-        users: getAllUsersAffection(db, dayKey),
+        users: getAllUsersAffection(db, dayKey, now),
+        bannedUsers: listBannedUsers(db, now),
       });
     },
 
@@ -333,47 +293,6 @@ export function createAdminRoutes({
       });
       eventBus.broadcast(['desktop'], 'owner_preferences', preferences);
       sendJson(res, 200, { ok: true, preferences });
-    },
-
-    'POST /api/admin/push/subscribe': async (req, res) => {
-      const now = nowFn();
-      const admin = requireAdmin(req, res, now);
-      if (!admin) return;
-
-      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
-      const sub = body.subscription || body;
-      upsertPushSubscription(db, {
-        role: 'admin',
-        adminId: admin.id,
-        userId: admin.id,
-        endpoint: sub.endpoint,
-        p256dh: sub.keys?.p256dh,
-        auth: sub.keys?.auth,
-        deviceLabel: body.deviceLabel || req.headers['user-agent'] || '',
-        now,
-      });
-      sendJson(res, 201, { ok: true, subscriptionCount: countPushSubscriptions(db, 'admin') });
-    },
-
-    'POST /api/admin/push/unsubscribe': async (req, res) => {
-      const admin = requireAdmin(req, res, nowFn());
-      if (!admin) return;
-
-      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
-      if (body.endpoint) {
-        deletePushSubscription(db, body.endpoint);
-      }
-      sendJson(res, 200, { ok: true, subscriptionCount: countPushSubscriptions(db, 'admin') });
-    },
-
-    'POST /api/admin/push/test': async (req, res) => {
-      const admin = requireAdmin(req, res, nowFn());
-      if (!admin) return;
-
-      const result = reminderScheduler
-        ? await reminderScheduler.sendTestPush()
-        : { total: 0, sent: 0, removed: 0 };
-      sendJson(res, 200, { ok: true, result });
     },
   };
 }

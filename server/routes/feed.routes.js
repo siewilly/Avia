@@ -20,7 +20,7 @@ import {
 import { getPetQuotaStatus } from '../repositories/pet.repo.js';
 import { hashIp } from '../security/crypto.js';
 import { getAuthenticatedUser } from '../security/user-session.js';
-import { getActiveMeal, getTaipeiDayKey } from '../utils/time.js';
+import { formatTaipeiDateTime, getActiveMeal, getTaipeiDayKey } from '../utils/time.js';
 
 export function createFeedRoutes({
   db,
@@ -101,6 +101,13 @@ export function createFeedRoutes({
         feed,
         pet,
         affection,
+        ban: user.isBanned
+          ? {
+              bannedUntil: user.bannedUntil,
+              reason: user.banReason,
+              banCount: Number(user.banCount || 0),
+            }
+          : null,
       });
     },
 
@@ -121,6 +128,18 @@ export function createFeedRoutes({
         sendJson(res, 401, {
           error: '請先註冊或登入帳號再餵食 Avia',
           code: 'AUTH_REQUIRED',
+        });
+        return;
+      }
+      if (user.isBanned) {
+        const banCount = Number(user.banCount || 0);
+        const reason = user.banReason || '不當提醒或留言';
+        sendJson(res, 403, {
+          error: `你的帳號已被管理員暫停互動至 ${formatTaipeiDateTime(user.bannedUntil)}（理由：${reason}，累計違規 ${banCount}/3 次）`,
+          code: 'USER_BANNED',
+          bannedUntil: user.bannedUntil,
+          banReason: reason,
+          banCount,
         });
         return;
       }

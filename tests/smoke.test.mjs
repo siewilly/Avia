@@ -1243,4 +1243,221 @@ try {
   }
 }
 
+// 19. Admin ban (1-3 days) with -100 affection penalty (negative scores allowed) and unban
+{
+  let banNow = Date.parse('2027-01-02T12:15:00+08:00');
+  const mApp = createApp({
+    configOverrides: { DB_PATH: ':memory:', HOST: '127.0.0.1', PORT: 0 },
+    secret: 'test-secret-key-for-moderation-0123456789',
+    nowFn: () => banNow,
+    enableScheduler: false,
+  });
+  await new Promise((resolve) => mApp.server.listen(0, '127.0.0.1', resolve));
+  const mUrl = `http://127.0.0.1:${mApp.server.address().port}`;
+  try {
+    const adminReg = await fetch(`${mUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'mod_admin', nickname: '管理員', password: 'password1' }),
+    });
+    setUserAdminRole(mApp.db, { username: 'mod_admin', isAdmin: true });
+    const adminCookie = `avia_user_sid=${extractCookieValue(adminReg, 'avia_user_sid').value}`;
+
+    const trollReg = await fetch(`${mUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'troll_user', nickname: '搗蛋觀眾', password: 'password1' }),
+    });
+    const trollUser = (await trollReg.json()).user;
+    const trollCookie = `avia_user_sid=${extractCookieValue(trollReg, 'avia_user_sid').value}`;
+
+    // Invalid days (0, 4) rejected with 400
+    for (const badDays of [0, 4]) {
+      const badRes = await fetch(`${mUrl}/api/admin/users/ban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ userId: trollUser.id, days: badDays }),
+      });
+      assert.equal(badRes.status, 400);
+      assert.equal((await badRes.json()).code, 'INVALID_BAN_DAYS');
+    }
+
+    // Cannot ban admin account
+    const banAdminRes = await fetch(`${mUrl}/api/admin/users/ban`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ username: 'mod_admin', days: 1 }),
+    });
+    assert.equal(banAdminRes.status, 400);
+    assert.equal((await banAdminRes.json()).code, 'CANNOT_BAN_ADMIN');
+
+    // Ban 0-point user for 2 days (strike 1/3) -> -100 totalPoints
+    const banRes = await (
+      await fetch(`${mUrl}/api/admin/users/ban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ userId: trollUser.id, days: 2, reason: '惡意亂提醒' }),
+      })
+    ).json();
+    assert.equal(banRes.ok, true);
+    assert.equal(banRes.result.totalPoints, -100);
+    assert.equal(banRes.result.level, 1);
+    assert.equal(banRes.result.banCount, 1);
+    assert.equal(banRes.result.isPermanentlyBanned, false);
+    assert.equal(banRes.result.bannedUntil, banNow + 2 * 24 * 60 * 60 * 1000);
+
+    // Banned user blocked from feeding and petting; quota shows ban reason & non-max-level regression check
+    const qBan = await (await fetch(`${mUrl}/api/quota`, { headers: { Cookie: trollCookie } })).json();
+    assert.equal(qBan.affection.totalPoints, -100);
+    assert.equal(qBan.affection.level, 1);
+    assert.equal(qBan.affection.isMaxLevel, false);
+    assert.equal(qBan.affection.progressPercent, 0);
+    assert.equal(qBan.affection.nextLevelPoints, 150);
+    assert.equal(qBan.ban.reason, '惡意亂提醒');
+    assert.equal(qBan.ban.banCount, 1);
+
+    // Appears in GET /api/admin/bans
+    const banList1 = await (
+      await fetch(`${mUrl}/api/admin/bans`, { headers: { Cookie: adminCookie } })
+    ).json();
+    assert.equal(banList1.total, 1);
+    assert.equal(banList1.entries[0].username, 'troll_user');
+    assert.equal(banList1.entries[0].banReason, '惡意亂提醒');
+    assert.equal(banList1.entries[0].banCount, 1);
+    assert.equal(banList1.entries[0].isPermanentlyBanned, false);
+
+    const bannedFeed = await fetch(`${mUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: trollCookie },
+      body: JSON.stringify({ food: '胡蘿蔔', message: '測試' }),
+    });
+    assert.equal(bannedFeed.status, 403);
+    const bannedFeedJson = await bannedFeed.json();
+    assert.equal(bannedFeedJson.code, 'USER_BANNED');
+    assert.equal(bannedFeedJson.banReason, '惡意亂提醒');
+    assert.equal(bannedFeedJson.banCount, 1);
+
+    const bannedPet = await fetch(`${mUrl}/api/pets`, {
+      method: 'POST',
+      headers: { Cookie: trollCookie },
+    });
+    assert.equal(bannedPet.status, 403);
+    assert.equal((await bannedPet.json()).code, 'USER_BANNED');
+
+    // Negative user excluded from public leaderboard, visible in admin affection list
+    const lb = await (await fetch(`${mUrl}/api/affection/leaderboard`)).json();
+    assert.equal(lb.entries.length, 0);
+    const adminAff = await (
+      await fetch(`${mUrl}/api/admin/affection`, { headers: { Cookie: adminCookie } })
+    ).json();
+    const trollRow = adminAff.users.find((u) => u.username === 'troll_user');
+    assert.equal(trollRow.totalPoints, -100);
+    assert.equal(trollRow.isBanned, true);
+    assert.equal(trollRow.banCount, 1);
+
+    // Unban removes from ban list, preserves strike 1/3, and restores feeding from -100
+    const unbanRes = await (
+      await fetch(`${mUrl}/api/admin/users/unban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ userId: trollUser.id }),
+      })
+    ).json();
+    assert.equal(unbanRes.ok, true);
+    assert.equal(unbanRes.user.banCount, 1);
+
+    const banListAfterTempUnban = await (
+      await fetch(`${mUrl}/api/admin/bans`, { headers: { Cookie: adminCookie } })
+    ).json();
+    assert.equal(banListAfterTempUnban.total, 0);
+
+    const afterFeed = await (
+      await fetch(`${mUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: trollCookie },
+        body: JSON.stringify({ food: '日常飼料' }),
+      })
+    ).json();
+    const pointsAfterTempUnban = afterFeed.affection.status.totalPoints;
+    assert.equal(pointsAfterTempUnban, -100 + afterFeed.affection.gainedPoints);
+    assert.ok(pointsAfterTempUnban < 0);
+
+    // Strike 2/3
+    const ban2Res = await (
+      await fetch(`${mUrl}/api/admin/users/ban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ userId: trollUser.id, days: 1, reason: '第二次亂提醒' }),
+      })
+    ).json();
+    assert.equal(ban2Res.result.banCount, 2);
+    assert.equal(ban2Res.result.isPermanentlyBanned, false);
+    assert.equal(ban2Res.result.totalPoints, pointsAfterTempUnban - 100);
+
+    // Strike 3/3 -> Permanent ban, revokes session, blocks login with exact message
+    const ban3Res = await (
+      await fetch(`${mUrl}/api/admin/users/ban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ userId: trollUser.id, days: 1, reason: '第三次惡意洗版' }),
+      })
+    ).json();
+    assert.equal(ban3Res.result.banCount, 3);
+    assert.equal(ban3Res.result.isPermanentlyBanned, true);
+    assert.equal(ban3Res.result.totalPoints, pointsAfterTempUnban - 200);
+
+    const meAfterPermBan = await (
+      await fetch(`${mUrl}/api/auth/me`, { headers: { Cookie: trollCookie } })
+    ).json();
+    assert.equal(meAfterPermBan.authenticated, false);
+
+    const loginAfterPermBan = await fetch(`${mUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'troll_user', password: 'password1' }),
+    });
+    assert.equal(loginAfterPermBan.status, 403);
+    const permLoginJson = await loginAfterPermBan.json();
+    assert.equal(permLoginJson.code, 'ACCOUNT_PERMANENTLY_BANNED');
+    assert.equal(permLoginJson.error, '因為你多次違反規定，所以我們決定封禁你');
+    assert.equal(permLoginJson.banReason, '第三次惡意洗版');
+
+    // Permanently banned user appears in GET /api/admin/bans
+    const banListPerm = await (
+      await fetch(`${mUrl}/api/admin/bans`, { headers: { Cookie: adminCookie } })
+    ).json();
+    assert.equal(banListPerm.total, 1);
+    assert.equal(banListPerm.entries[0].isPermanentlyBanned, true);
+    assert.equal(banListPerm.entries[0].banCount, 3);
+
+    // Removing permanently banned user resets banCount to 0 and allows login again
+    const unbanPermRes = await (
+      await fetch(`${mUrl}/api/admin/users/unban`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ userId: trollUser.id }),
+      })
+    ).json();
+    assert.equal(unbanPermRes.ok, true);
+    assert.equal(unbanPermRes.user.banCount, 0);
+    assert.equal(unbanPermRes.user.isPermanentlyBanned, false);
+
+    const banListFinal = await (
+      await fetch(`${mUrl}/api/admin/bans`, { headers: { Cookie: adminCookie } })
+    ).json();
+    assert.equal(banListFinal.total, 0);
+
+    const relogin = await fetch(`${mUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'troll_user', password: 'password1' }),
+    });
+    assert.equal(relogin.status, 200);
+
+    console.log('PASS 19: Negative affection level fix, ban reason, ban list, 3-strike permanent ban, and unban');
+  } finally {
+    await mApp.close();
+  }
+}
+
 console.log('\nALL SMOKE TESTS PASSED!');

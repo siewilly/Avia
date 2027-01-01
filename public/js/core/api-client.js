@@ -31,6 +31,9 @@ export async function apiRequest(url, options = {}) {
     err.quota = data.quota;
     err.feedQuota = data.feedQuota;
     err.petQuota = data.petQuota;
+    err.banReason = data.banReason;
+    err.banCount = data.banCount;
+    err.bannedUntil = data.bannedUntil;
     throw err;
   }
 

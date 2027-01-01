@@ -4,8 +4,8 @@ import {
   MEALS,
 } from '../config/meals.config.js';
 import { apiPost } from '../core/api-client.js';
-import { $ } from '../core/dom.js';
-import { formatCountdown, getActiveMeal } from '../core/time.js';
+import { $, escapeHtml } from '../core/dom.js';
+import { formatCountdown, formatTaipeiTime, getActiveMeal } from '../core/time.js';
 import { fetchQuota } from '../services/feed.service.js';
 
 const TICK_MS = 1000;
@@ -15,6 +15,7 @@ export function createQuotaBanner({ onQuotaSync } = {}) {
   const feedBtn = $('feedBtn');
   const petQuotaBadge = $('petQuotaBadge');
   const quotaEl = $('quota');
+  const userBanNotice = $('userBanNotice');
   const previewToggleBox = $('previewToggleBox');
   const previewAnytimeCheck = $('previewAnytimeCheck');
   const scheduleHint = MEALS.map((meal) => `${meal.label} ${meal.rangeLabel}`).join('、');
@@ -25,6 +26,7 @@ export function createQuotaBanner({ onQuotaSync } = {}) {
   let feedSubmitting = false;
   let feedQuota = null;
   let petQuota = null;
+  let banInfo = null;
   let serverOffsetMs = 0;
   let lastSyncedAt = 0;
   let syncInFlight = false;
@@ -65,6 +67,7 @@ export function createQuotaBanner({ onQuotaSync } = {}) {
     }
     feedQuota = data.feed || null;
     petQuota = data.pet || null;
+    banInfo = data.ban || null;
     lastMealId = data.meal?.id || null;
     lastSyncedAt = Date.now();
     if (typeof onQuotaSync === 'function') {
@@ -112,6 +115,9 @@ export function createQuotaBanner({ onQuotaSync } = {}) {
     if (!authenticated) {
       return { authenticated: false, canPet: false, reason: 'unauthenticated', remaining: 0, countdown: '' };
     }
+    if (banInfo && banInfo.bannedUntil > now) {
+      return { authenticated: true, canPet: false, reason: 'user_banned', ban: banInfo, remaining: 0, countdown: '' };
+    }
     const maxPerDay = petQuota?.maxPerDay ?? MAX_PETS_PER_DAY;
     const remaining = petQuota ? petQuota.remaining : maxPerDay;
     const nextPetAt = petQuota?.nextPetAt || null;
@@ -148,6 +154,7 @@ export function createQuotaBanner({ onQuotaSync } = {}) {
     }
 
     if (!authenticated) {
+      if (userBanNotice) userBanNotice.style.display = 'none';
       if (!feedSubmitting) {
         feedBtn.disabled = true;
         feedBtn.textContent = '🥣 請先登入後餵食';
@@ -158,6 +165,31 @@ export function createQuotaBanner({ onQuotaSync } = {}) {
       quotaEl.textContent = `請先註冊或登入帳號，即可在 ${scheduleHint} 餵食，以及每日撫摸 Avia！`;
       return;
     }
+
+    if (banInfo && banInfo.bannedUntil > now) {
+      const untilText = formatTaipeiTime(banInfo.bannedUntil);
+      const reasonText = banInfo.reason || '不當提醒或留言';
+      const strikeCount = Number(banInfo.banCount || 1);
+      if (userBanNotice) {
+        userBanNotice.innerHTML = `
+          <strong>🚫 你的帳號已被暫停互動至 ${escapeHtml(untilText)}</strong>
+          <div><b>封禁理由：</b>${escapeHtml(reasonText)}</div>
+          <div>違規次數：${strikeCount} / 3 次（累計達 3 次將永久封禁並禁止登入）</div>
+        `;
+        userBanNotice.style.display = 'block';
+      }
+      if (!feedSubmitting) {
+        feedBtn.disabled = true;
+        feedBtn.textContent = '🚫 帳號已被暫停互動';
+      }
+      if (petQuotaBadge) {
+        petQuotaBadge.textContent = `🚫 暫停互動至 ${untilText}`;
+      }
+      quotaEl.textContent = `你的帳號已被管理員暫停互動至 ${untilText}（理由：${reasonText}，累計違規 ${strikeCount}/3 次），暫時無法餵食與摸摸。`;
+      return;
+    }
+
+    if (userBanNotice) userBanNotice.style.display = 'none';
 
     const parts = [];
 
@@ -263,6 +295,7 @@ export function createQuotaBanner({ onQuotaSync } = {}) {
       if (!authenticated) {
         feedQuota = null;
         petQuota = null;
+        banInfo = null;
       }
       render();
     },
