@@ -35,14 +35,14 @@ export function createPetRoutes({ db, config, secret, eventBus, integrations, no
           cooldownMs: PET_COOLDOWN_MS,
         });
         const petPayload = { createdAt: result.event.createdAt };
-        eventBus.broadcast(['obs'], 'pet', petPayload);
+        eventBus.broadcast(['obs', 'desktop'], 'pet', petPayload);
         if (result.affection?.gainedPoints > 0) {
           eventBus.broadcast(['public'], 'leaderboard', {
             entries: getAffectionLeaderboard(db),
           });
         }
         if (result.affection?.leveledUp) {
-          eventBus.broadcast(['obs'], 'level_up', {
+          eventBus.broadcast(['obs', 'desktop'], 'level_up', {
             level: result.affection.status.level,
             title: result.affection.status.title,
           });

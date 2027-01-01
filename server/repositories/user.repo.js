@@ -18,13 +18,15 @@ function createHttpError(status, code, message) {
 }
 
 export function findUserByUsername(db, username) {
-  return db
+  const row = db
     .prepare(`
-      SELECT id, username, nickname, password_hash AS passwordHash, created_at AS createdAt
+      SELECT id, username, nickname, password_hash AS passwordHash, is_admin AS isAdmin, created_at AS createdAt
       FROM users
       WHERE username = ?
     `)
     .get(String(username ?? '').trim());
+  if (!row) return null;
+  return { ...row, isAdmin: Boolean(row.isAdmin) };
 }
 
 export function registerUser(
@@ -95,6 +97,7 @@ export function registerUser(
       id: Number(result.lastInsertRowid),
       username: cleanUsername,
       nickname: cleanNickname,
+      isAdmin: false,
     };
   } catch (err) {
     try {
@@ -158,7 +161,7 @@ export function findSessionUser(db, rawToken, now = Date.now()) {
   const tokenHash = sha256(rawToken);
   const row = db
     .prepare(`
-      SELECT u.id, u.username, u.nickname, s.expires_at AS expiresAt
+      SELECT u.id, u.username, u.nickname, u.is_admin AS isAdmin, s.expires_at AS expiresAt
       FROM user_sessions s
       JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ?
@@ -170,10 +173,41 @@ export function findSessionUser(db, rawToken, now = Date.now()) {
     db.prepare('DELETE FROM user_sessions WHERE token_hash = ?').run(tokenHash);
     return null;
   }
-  return { id: row.id, username: row.username, nickname: row.nickname };
+  return { id: row.id, username: row.username, nickname: row.nickname, isAdmin: Boolean(row.isAdmin) };
 }
 
 export function deleteUserSession(db, rawToken) {
   if (!rawToken || typeof rawToken !== 'string') return;
   db.prepare('DELETE FROM user_sessions WHERE token_hash = ?').run(sha256(rawToken));
+}
+
+export function setUserAdminRole(db, { username, isAdmin }) {
+  const user = findUserByUsername(db, username);
+  if (!user) {
+    throw new Error(`找不到已註冊帳號：${String(username ?? '').trim()}`);
+  }
+  const flag = isAdmin ? 1 : 0;
+  db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(flag, user.id);
+  return {
+    id: user.id,
+    username: user.username,
+    nickname: user.nickname,
+    isAdmin: Boolean(flag),
+  };
+}
+
+export function listAdminUsers(db) {
+  return db
+    .prepare(`
+      SELECT id, username, nickname, created_at AS createdAt
+      FROM users
+      WHERE is_admin = 1
+      ORDER BY id ASC
+    `)
+    .all();
+}
+
+export function countAdminUsers(db) {
+  const row = db.prepare('SELECT COUNT(*) AS count FROM users WHERE is_admin = 1').get();
+  return Number(row?.count || 0);
 }

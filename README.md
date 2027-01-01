@@ -1,92 +1,134 @@
 # Avia Feeding Center
 
-Avia VTuber 互動餵食網站 & OBS 透明鼠兔桌寵。
-
-本專案保留原版粉嫩介面、三餐互動規則與 OBS 桌寵動畫，重構為模組化的 **Node.js + 內建 SQLite + SSE 即時推播** 架構（零外部 npm 依賴），並加入**會員註冊（暱稱綁定帳號）**與**資料庫層級的點擊次數／冷卻管控**。
+Avia VTuber 互動餵食網站與跨平台桌面鼠兔桌寵。讓大家在三餐時間提醒 Avia 吃飯、摸摸 Avia，並即時收到 Avia 回覆「我去吃飯囉！」的雙向互動小工具。
 
 ---
 
-## 核心功能
+## 📖 使用須知（新手教學）
 
-- **會員註冊與暱稱綁定**：獨立 `/auth/` 註冊與登入頁面，註冊時必填顯示暱稱並與帳號強制綁定；送出餵食時由後端直接帶入 Session 帳號的綁定暱稱，防止竄改或偽造。
-- **三餐互動餵食**：支援 `日常飼料`、`胡蘿蔔`、`小點心` 與選填留言；依台灣時間（`Asia/Taipei`）開放早餐 `08:00–10:00`、午餐 `12:00–13:00`、晚餐 `17:00–19:00`，即時顯示剩餘次數與冷卻倒數。
-- **直接撫摸 Avia**：首頁中央放大互動舞台，支援滑鼠／手指在鼠兔身上**來回撫摸**（冒出愛心粒子與撫摸進度條），集滿進度即觸發開心彈跳並同步實況 OBS；由後端管控每日次數與冷卻。
-- **OBS 透明桌寵**：5 狀態幀動畫（`idle` / `walk` / `sleep` / `eat` / `happy`）、餵食提示音、餵食動畫佇列與三餐未確認提醒橫幅。
-- **管理員控制台**：內建於首頁右上角，帳號密碼雜湊存於 SQLite；登入後可一鍵確認今日早／午／晚餐並透過 SSE 即時停止 OBS 提醒。
-- **好感度羈絆系統**：個人等級只增不減（Lv.1 剛註冊 → Lv.2 約 3 天 → Lv.3 約 1 週 → Lv.4 約 1 個月 → Lv.5 半年 → Lv.6 一年），含「今日最愛食物」輪換加分、連續餵食加成、餵食紀錄稱號徽章、Top 5 排行榜，以及升級時 OBS 額外彈跳慶祝動畫。
-- **即時代理與安全性**：`HttpOnly; SameSite=Lax` Session Cookie、`crypto.scrypt` 加鹽密碼雜湊、Token SHA-256 雜湊儲存、SQLite 原子交易限流、同源 `Origin` 檢查與 IP 防分身機制。
+以下只介紹大家最常用到的 **「網頁版」** 與 **「電腦桌寵版」**，照著步驟做就可以直接玩！
+
+### 🌐 一、網頁版怎麼用？
+
+#### 1. 觀眾（飼養員）怎麼玩？
+1. **先註冊帳號**：點網頁右上角的 **「註冊」**，填寫帳號、密碼，以及你的**顯示暱稱**（暱稱註冊後會固定綁定帳號，之後餵食都會顯示這個名字）。
+2. **餵食 Avia**：
+   - 依台灣時間開放三餐：**早餐 `08:00–10:00`**、**午餐 `12:00–13:00`**、**晚餐 `17:00–19:00`**。
+   - 選一種食物（`日常飼料` / `胡蘿蔔` / `小點心`，每天會有一樣是「今日最愛」，餵到會多加好感度 ⭐），想留話也可以順便打字，再按 **「🥣 餵食 Avia」** 就完成囉！
+   - 每餐最多可以餵 **3 次**，每次間隔 **3 分鐘**（畫面上會直接顯示剩餘次數跟倒數）。
+3. **摸摸 Avia**：
+   - 把滑鼠或手指放在頁面中央的 Avia 鼠兔身上**左右來回撫摸**（只點一下不會算喔～），冒出愛心、進度條集滿就會摸摸成功並加好感度！每天最多 **20 次**，間隔 **10 秒**。
+4. **收 Avia 的吃飯回覆通知**：
+   - 點擊互動舞台右上角的 **「🔔 開啟 Avia 回覆通知」** 並按瀏覽器的「允許」。
+   - 當 Avia 回報已經吃飯時，網頁最上方會跳出通知條、鼠兔會開心彈跳，瀏覽器右上角也會同步跳出提醒！
+
+#### 2. Avia 本人（管理員）怎麼用？
+> 管理員帳號會由架設伺服器的人手動開通。登入管理員帳號後，**只會看到專屬的回覆與通知頁面（`/avia/`）**，不會跳到一般觀眾首頁。
+
+1. **登入管理員頁**：打開網站的 **`/avia/`**（或從 `/auth/?mode=login` 直接登入已開通的帳號），系統就會自動帶你進來。
+2. **開啟吃飯提醒推播（手機／電腦都可以）**：
+   - 點 **「開啟手機推播」** 並按「允許通知」，再點 **「發送測試通知」** 確認有跳出彈窗就代表成功了！
+   - **iPhone / iPad 小提醒**：請先用 Safari 開啟網頁 → 點下方 **「分享 → 加入主畫面」** → 從桌面圖示打開後再點「開啟手機推播」。
+3. **調整勿擾與提醒頻率**：
+   - 忙線或不想被打擾時，把 **「勿擾模式」** 打開就會暫停所有提醒。
+   - 可以自由選擇提醒間隔（每 `15` / `30` / `60` 分鐘彙整提醒一次，不會被洗版）。
+4. **一鍵回覆大家**：
+   - 吃飯時點上面的快速語句（例如「正在吃飯 🍽️」、「吃飽啦 💗」）或自己打一句話，再按 **「我吃早餐／午餐／晚餐了！」**，就會立刻停止提醒並通知所有觀眾和桌寵。
 
 ---
 
-## 環境需求
+### 🐰 二、電腦桌寵版怎麼用（Windows / Linux）
 
-- **Node.js ≥ 22.5**（使用內建 `node:sqlite`；建議 Node 24 LTS）
-- 無需執行 `npm install`（零外部相依套件）
+**不用下載整個網站的程式碼！** `desktop/` 資料夾已經內建所有圖片與音效，**只要單獨下載 `desktop/` 資料夾就能直接啟動**。
 
----
+#### 步驟 1：只下載 `desktop/` 資料夾
 
-## 快速開始
+**方法 A（最推薦，用終端機只抓 `desktop`）：**
+```bash
+git clone --filter=blob:none --sparse https://github.com/siewilly/Avia.git
+cd Avia
+git sparse-checkout set desktop
+cd desktop
+```
 
-### 1. 啟動伺服器
+**方法 B（不想用指令）：**
+把這個資料夾網址貼到 GitHub 單資料夾下載工具（例如 Download Directory / DownGit）下載成 zip 解壓縮即可：
+```text
+https://github.com/siewilly/Avia/tree/main/desktop
+```
+
+#### 步驟 2：安裝並啟動桌寵（需要電腦有安裝 Node.js）
 
 ```bash
+npm install
 npm start
 ```
 
-預設監聽 `http://localhost:5000`。若要修改埠號、資料庫路徑或啟用反向代理真實 IP（例如 Nginx / Cloudflare），可參考 `.env.example` 建立 `.env`：
+> **Ubuntu 24.04+ Linux 小提醒**：如果執行 `npm start` 時出現 `chrome-sandbox` 權限錯誤，改執行下面這行就能直接打開：
+> ```bash
+> npm run start:nosandbox
+> ```
 
-```bash
-cp .env.example .env
-```
+#### 步驟 3：基本操作與設定
+- **左鍵拖曳**：把 Avia 拖到螢幕任何你喜歡的位置（下次打開會自動記住）。
+- **單擊／滑鼠左右摸頭**：觸發開心彈跳與冒愛心。
+- **右鍵點擊 Avia（或點右上角 `⚙`）**：打開設定視窗，把 **「伺服器網址」** 改成你要連線的網站網址，並選擇 **「觀眾端」** 或 **「Avia 主播端」**。
+- **右下角系統匣小圖示**：可以隱藏／顯示桌寵、鎖定點擊穿透（滑鼠直接點到後面視窗）、測試桌面通知或退出。
 
-### 2. 建立管理員帳號
+#### 步驟 4：直接在桌寵「餵食」或「回覆」
 
-```bash
-npm run create-admin -- admin@example.com your-password
-```
+- **觀眾端（預設）**：
+  1. 點桌寵右上角 **「🥣 餵食」**（或在系統匣點「開啟餵食欄位」）。
+  2. 用你在網頁版註冊好的帳號登入（還沒註冊可以點「註冊帳號」直接開啟網頁）。
+  3. 選食物（`⭐` 代表今日最愛）、寫留言、按 **「🥣 送出餵食」** 或 **「💗 摸摸」** 就可以直接在桌面上互動囉！
+  4. Avia 回覆吃飯時，桌寵會冒出氣泡並跳系統通知告訴你。
 
-也可在 `.env` 設定 `ADMIN_EMAIL` 與 `ADMIN_PASSWORD`，伺服器啟動時若該帳號不存在會自動建立。
-
-### 3. 執行自動化測試
-
-```bash
-npm test
-```
-
-### 4. 預覽模式（選用）
-
-若要在非三餐時段臨時測試餵食流程，可使用預覽模式啟動：
-
-```bash
-npm run start:preview
-```
-
-> 正式環境請使用 `npm start`。預覽模式開關僅在 `PREVIEW_MODE=true` 時顯示。
+- **Avia 主播端（管理員）**：
+  1. 在 **⚙ 設定** 切換成 **「Avia 主播端」**。
+  2. 點桌寵右上角 **「🍚 回覆」**，登入已被開通權限的管理員帳號。
+  3. 觀眾餵食（60 秒節流）或用餐時間到時，電腦會直接跳系統通知與桌寵氣泡。
+  4. 打開 **「🍚 回覆」** 欄位，點快速語句或自己打一句話，再按 **「早餐／午餐／晚餐」** 就能一鍵回覆所有人並停止提醒！
 
 ---
 
-## 頁面入口
+## 🛠️ 開發與伺服器架設說明
+
+以下資訊供**自行架站與開發維護者**參考（一般使用者看到上面即可）。
+
+### 環境需求
+- **Node.js ≥ 22.5**（主伺服器使用內建 `node:sqlite`，零外部 npm 依賴；建議 Node 24 LTS）
+
+### 啟動伺服器
+```bash
+npm start            # 正式模式（預設 http://localhost:5000）
+npm run start:preview # 預覽模式（提供非用餐時段無限餵食測試開關）
+npm test             # 執行 17 組自動化整合測試
+```
+
+若需調整連接埠、資料庫路徑或反向代理設定（`TRUST_PROXY=true`），可複製 `.env.example` 為 `.env`。
+
+### 手動授予／管理管理員權限（僅限伺服器端）
+
+先讓該帳號於 `/auth/?mode=register` 完成註冊，再由伺服器端手動授權（首頁不提供管理員入口，授權帳號登入後只會進入 `/avia/`）：
+
+```bash
+npm run grant-admin -- <已註冊帳號>
+npm run revoke-admin -- <已註冊帳號>
+npm run list-admins
+```
+
+### 頁面與功能入口
 
 | 用途 | 路徑 |
 |---|---|
-| 觀眾互動首頁 + 管理員控制台 | `http://localhost:5000/` |
+| 觀眾互動首頁 | `http://localhost:5000/` |
 | 註冊頁面（暱稱綁定帳號） | `http://localhost:5000/auth/?mode=register` |
 | 登入頁面 | `http://localhost:5000/auth/?mode=login` |
+| 管理員專屬回覆與推播頁（手機／電腦共用） | `http://localhost:5000/avia/` |
 | OBS 透明鼠兔桌寵 | `http://localhost:5000/obs/` |
 | 首頁嵌入預覽模式（無音效、無提醒） | `http://localhost:5000/obs/?embed=home` |
 
-### OBS Browser Source 設定建議
-
-- **URL**：`http://localhost:5000/obs/`（部署後替換為正式網域，**請勿**加上 `?embed=home`）
-- **寬度 / 高度**：建議與實況畫布比例一致（例如 `1920 × 1080`）
-- **音訊**：勾選「透過 OBS 控制音訊」即可調整餵食提示音音量
-- **本地測試快捷鍵**：點擊鼠兔觸發 `happy`；按 `F` 測試餵食與音效、`H` 測試開心動畫、`N` 單獨測試音效
-
----
-
-## 帳號與點擊次數規則
-
-未登入仍可瀏覽首頁、預覽桌寵與查看最近餵食紀錄；**餵食與摸摸須先登入帳號**（未登入呼叫 `POST /api/feeds` 或 `POST /api/pets` 會回傳 `401 AUTH_REQUIRED`）。
+### 帳號與點擊次數規則（正式模式）
 
 | 項目 | 每帳號限制 | 同 IP 防分身上限 | 冷卻時間 |
 |---|---|---|---|
@@ -95,206 +137,61 @@ npm run start:preview
 | **註冊** | 帳號 3–20 碼英數底線、暱稱必填 1–20 字、密碼 6–72 字 | 每小時最多 **3 個**帳號 | — |
 | **登入保護** | — | 同 IP + 帳號 10 分鐘內最多失敗 **10 次** | 超過暫鎖 10 分鐘 |
 
----
-
-## 目錄結構
+### 目錄結構
 
 ```text
 .
 ├── .env.example              # 環境變數範例
-├── .gitignore
-├── package.json              # start / start:preview / tunnel / create-admin / test
+├── package.json              # start / start:preview / tunnel / grant-admin / revoke-admin / list-admins / test
 ├── scripts/
-│   └── create-admin.mjs      # 建立或更新管理員帳號 CLI
-├── server/
-│   ├── index.js              # 啟動入口與優雅關閉
-│   ├── app.js                # 組裝資料庫、SSE、路由與 HTTP server
-│   ├── config/               # 環境、應用程式與業務規則常數
-│   ├── db/                   # SQLite 連線與 Schema
-│   ├── security/             # 密碼雜湊、Cookie、Session 驗證
-│   ├── repositories/         # 資料庫原子交易與查詢層
-│   ├── realtime/             # SSE 廣播與心跳
-│   ├── http/                 # JSON 解析、IP 取得、靜態檔與路由分派
-│   ├── routes/               # REST API 與 SSE 端點
-│   └── utils/                # 台北時區計算
-├── public/
-│   ├── index.html            # 觀眾互動首頁 + 管理員控制台
-│   ├── auth/                 # 獨立註冊／登入頁面
-│   ├── css/                  # 設計變數、版面、元件、登入與管理員樣式
-│   ├── js/                   # 前端設定、API/SSE 核心、服務層與功能模組
-│   └── obs/                  # 唯一一份 OBS 桌寵頁面、樣式、動畫引擎與素材
+│   └── set-admin.mjs         # 手動授予／移除／查詢管理員帳號 CLI
+├── server/                   # 零依賴 Node.js + SQLite + SSE + Web Push 後端
+├── public/                   # 觀眾首頁、/auth/、/avia/、/obs/、PWA manifest & sw.js
+├── desktop/                  # 完全獨立的跨平台 Electron 桌面桌寵（內含 assets/，可單獨下載）
 └── tests/
-    └── smoke.test.mjs        # 靜態資源、權限、限流、SSE 與狀態機整合測試
+    └── smoke.test.mjs        # 自動化整合測試（17 項）
 ```
 
----
-
-## SQLite 資料表
+### SQLite 資料表
 
 預設存放於 `data/avia.db`（WAL 模式，啟動時自動建立，已加入 `.gitignore`）：
+`users`（含 `is_admin`）、`user_sessions`、`login_attempts`、`feed_usage`、`pet_usage`、`feed_events`、`pet_events`、`meal_confirmations`（含 `note`）、`owner_preferences`、`push_subscriptions`、`meal_reminder_logs`、`user_affection`。
 
-| 資料表 | 說明 |
-|---|---|
-| `users` | 註冊帳號、綁定暱稱、`scrypt` 密碼雜湊、註冊 IP 雜湊 |
-| `user_sessions` | 觀眾 Session（僅存 Token 的 SHA-256 雜湊與到期時間） |
-| `login_attempts` | 登入失敗紀錄（防暴力破解） |
-| `feed_usage` | 依 `user` / `ip`、日期與餐次追蹤餵食次數與冷卻 |
-| `pet_usage` | 依 `user` / `ip`、日期追蹤摸摸次數與冷卻 |
-| `feed_events` | 餵食紀錄主表（公開 API 不暴露 `user_id` / `ip_hash`） |
-| `pet_events` | 摸摸紀錄 |
-| `meal_confirmations` | 實況主每日用餐確認狀態 |
-| `user_affection` | 個人好感度總分、等級、連續餵食天數與當日上限紀錄 |
-| `admins` / `admin_sessions` | 管理員帳號與 Session |
+### 好感度系統規則
 
----
+設定於 `server/config/affection.config.js`，總分只增不減：
+- **等級**：`Lv.1 (0)` 初來乍到 → `Lv.2 (150)` 眼熟小夥伴 → `Lv.3 (350)` 專屬餵食官 → `Lv.4 (1,500)` 貼心好朋友 → `Lv.5 (9,000)` Avia 的心頭肉 → `Lv.6 (18,000)` 傳說級鼠兔守護者。
+- **計分**：每日首餵 `+20`、每次餵食 `+8`、命中今日最愛食物 `+4`、有留言 `+2`、連續餵食第 2–6 天 `+3`／第 7 天起 `+8`、摸摸每次 `+1`（每日上限 `+10`）；每日總上限 `60 點`。
 
-## 好感度系統規則
-
-設定集中於 `server/config/affection.config.js`，與餵食／摸摸在同一筆 SQLite 原子交易內更新，**總分只增不減**：
-
-- **等級門檻**：`Lv.1 (0)` 🌱 初來乍到 → `Lv.2 (150)` 🐾 眼熟小夥伴 → `Lv.3 (350)` 🥕 專屬餵食官 → `Lv.4 (1,500)` 🍓 貼心好朋友 → `Lv.5 (9,000)` 💗 Avia 的心頭肉 → `Lv.6 (18,000)` 👑 傳說級鼠兔守護者。
-- **計分規則**：每日首餵保底 `+20`、每次餵食 `+8`、命中當日輪換最愛食物 `+4`、有寫留言 `+2`、連續餵食第 2–6 天首餵 `+3`／第 7 天起 `+8`、摸摸每次 `+1`（每日摸摸上限 `+10`）。
-- **每日總上限**：`60 點 / 天`（達上限後仍可正常餵食與摸摸觸發動畫）。
-- **升級連動**：升級時會透過 SSE `level_up`（及首頁 `AVIA_CELEBRATE`）讓 OBS 桌寵額外彈跳慶祝一次。
-
----
-
-## API 一覽
+### API 一覽
 
 | Method & Path | 權限 | 說明 |
 |---|---|---|
 | `GET /api/health` | 公開 | 健康檢查 |
-| `GET /api/auth/me` | 公開 | 查詢目前觀眾登入狀態 |
+| `GET /api/auth/me` | 公開 | 查詢目前登入狀態（含 `isAdmin`） |
 | `POST /api/auth/register` | 公開（IP 3/hr） | 註冊帳號並綁定暱稱，自動登入 |
-| `POST /api/auth/login` | 公開（防爆破） | 觀眾登入 |
-| `POST /api/auth/logout` | 公開 | 觀眾登出 |
-| `GET /api/quota` | 公開 | 查詢登入狀態、餐次資訊與餵食／摸摸配額 |
+| `POST /api/auth/login` | 公開（防爆破） | 帳號登入 |
+| `POST /api/auth/logout` | 公開 | 登出 |
+| `GET /api/quota` | 公開 | 查詢餐次、今日最愛食物與餵食／摸摸配額 |
 | `GET /api/feeds?limit=20` | 公開 | 取得最新餵食紀錄 |
 | `GET /api/affection/leaderboard?limit=5` | 公開 | 取得好感度排行榜 Top 5 |
-| `POST /api/feeds` | 需登入 | 送出餵食（原子交易驗證時段、配額與冷卻） |
-| `POST /api/pets` | 需登入 | 送出摸摸（原子交易驗證每日次數與冷卻） |
-| `GET /api/confirmations/today` | 公開 | 取得今日用餐確認狀態 |
+| `POST /api/feeds` | 需登入 | 送出餵食 |
+| `POST /api/pets` | 需登入 | 送出摸摸 |
+| `GET /api/confirmations/today` | 公開 | 取得今日用餐確認狀態與最新回覆 |
 | `GET /api/admin/me` | 公開 | 查詢管理員登入狀態 |
-| `POST /api/admin/login` | 公開 | 管理員登入 |
+| `POST /api/admin/login` | 公開（需 `is_admin`） | 管理員登入 |
 | `POST /api/admin/logout` | 公開 | 管理員登出 |
-| `POST /api/admin/confirmations` | 需管理員 | 確認某餐次已用餐並即時通知 OBS |
-| `GET /api/events/stream?channel=public\|obs` | 公開 | SSE 即時事件串流 |
-| `POST /api/integrations/feed` | `X-API-Key` | （選用）外部系統觸發餵食與 OBS 動畫 |
-| `POST /api/integrations/pet` | `X-API-Key` | （選用）外部系統觸發摸摸與 OBS 動畫 |
-| `POST /api/integrations/confirmations` | `X-API-Key` | （選用）外部系統確認某餐次已用餐 |
+| `POST /api/admin/confirmations` | 需管理員 | 回覆吃飯狀態並同步推播 |
+| `GET / POST /api/admin/reminder-settings` | 需管理員 | 讀取／更新勿擾模式與提醒間隔 |
+| `GET /api/push/vapid-public-key` | 公開 | 取得 VAPID 公鑰 |
+| `POST /api/admin/push/{subscribe,unsubscribe,test}` | 需管理員 | 管理 Web Push 訂閱與測試通知 |
+| `GET /api/events/stream?channel=public\|obs\|desktop` | 公開 | SSE 即時事件串流 |
+| `POST /api/integrations/{feed,pet,confirmations}` | `X-API-Key` | （選用）外部系統串接端點 |
 
----
+### 選用：對接原有外部服務（預設皆關閉）
 
-## 選用：對接原有外部服務（預設皆關閉）
-
-所有對外接口皆採用**零外部套件**、**預設留空不啟用**的設計，本倉庫**不包含任何真實 API Key 或金鑰**。若要接回原本使用的服務或外部 Bot，只需依下方對應位置填入設定即可：
-
-| 原程式項目 | 設定位置 | 對應模組 |
-|---|---|---|
-| Firebase Realtime Database (`feedEvents` / `petEvents` / `mealConfirmations`) | `.env`：`FIREBASE_DATABASE_URL`、`FIREBASE_AUTH_TOKEN` | `server/integrations/firebase-rtdb.adapter.js` |
-| Google Analytics (`measurementId`) | `public/js/config/runtime.config.js`：`GA_MEASUREMENT_ID` | `public/js/core/analytics.js` |
-| 前後端分離部署（例：前端放 Firebase Hosting） | `public/js/config/runtime.config.js`：`API_BASE_URL` ＋ `.env`：`CORS_ORIGIN` | `public/js/core/api-client.js`、`sse-client.js`、`server/http/router.js` |
-| 外部 Bot / API 雙向串接 | `.env`：`INTEGRATION_API_KEY`、`WEBHOOK_URL`、`WEBHOOK_SECRET` | `server/routes/integration.routes.js`、`server/integrations/webhook.adapter.js` |
-| OBS 網頁端控制接口 | 不需額外設定 | `public/obs/js/pet-controls.js` |
-
-### 1. 接回原本的 Firebase Realtime Database（事件鏡像同步）
-
-在 `.env` 填入原本的資料庫網址與（若規則需要驗證的）Auth Token：
-
-```env
-FIREBASE_DATABASE_URL=https://<your-project>-default-rtdb.asia-southeast1.firebasedatabase.app
-FIREBASE_AUTH_TOKEN=
-```
-
-啟用後，後端會透過標準 RTDB REST API 非同步鏡像以下節點（失敗僅記警告，不中斷主網站）：
-- `POST /feedEvents/server.json`（保留原欄位：`uid: "server"`, `food`, `nickname`, `message`, `meal`, `mealLabel`, `createdAt`）
-- `PUT /petEvents/server.json`（寫入數值時間戳）
-- `PUT /mealConfirmations/{YYYY-MM-DD}/{mealId}.json`（`{ confirmed: true, confirmedAt }`）
-
-### 2. 接回 Google Analytics（原 `measurementId`）
-
-編輯 `public/js/config/runtime.config.js`：
-
-```js
-export const RUNTIME_CONFIG = {
-  API_BASE_URL: '',
-  GA_MEASUREMENT_ID: 'G-XXXXXXXXXX', // 填入原本的 measurementId
-};
-```
-
-留空時不會載入任何外部追蹤腳本；填入後首頁會自動載入 `gtag.js`。
-
-### 3. 前後端分離部署（例如前端繼續放 Firebase Hosting）
-
-若想把 `public/` 託管在另一個靜態網域、API 連回這台 Node.js 伺服器，請同時設定兩邊：
-
-- **前端** `public/js/config/runtime.config.js`：
-  ```js
-  export const RUNTIME_CONFIG = {
-    API_BASE_URL: 'https://api.your-domain.com', // 結尾不加斜線
-    GA_MEASUREMENT_ID: '',
-  };
-  ```
-- **後端** `.env`：
-  ```env
-  CORS_ORIGIN=https://your-project.web.app
-  TRUST_PROXY=true
-  ```
-
-設定完成後，後端會自動處理 `OPTIONS` preflight 與 CORS 標頭，前端 API 與 SSE 也會自動啟用跨來源 Cookie（`withCredentials`）。
-
-### 4. 外部 Bot / 系統雙向串接（入站 `X-API-Key` ＋ 出站 Webhook）
-
-#### 入站觸發（外部 → 本網站與 OBS）
-
-在 `.env` 設定 `INTEGRATION_API_KEY` 後，`/api/integrations/*` 才會啟用（未設定時一律回 `404`；金鑰不符回 `401`）：
-
-```env
-INTEGRATION_API_KEY=<請換成足夠長的隨機字串>
-```
-
-呼叫範例：
-
-```bash
-# 觸發餵食（寫入 SSE 推播至首頁與 OBS）
-curl -X POST https://your-domain.com/api/integrations/feed \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: <你的 INTEGRATION_API_KEY>" \
-  -d '{"food":"胡蘿蔔","nickname":"Bot","message":"外部投餵！"}'
-
-# 觸發摸摸
-curl -X POST https://your-domain.com/api/integrations/pet \
-  -H "X-API-Key: <你的 INTEGRATION_API_KEY>"
-
-# 確認今日某餐次已用餐（停止 OBS 提醒）
-curl -X POST https://your-domain.com/api/integrations/confirmations \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: <你的 INTEGRATION_API_KEY>" \
-  -d '{"mealId":"dinner"}'
-```
-
-#### 出站通知（本網站 → 外部 Webhook）
-
-在 `.env` 填入 `WEBHOOK_URL`（與選用的 HMAC-SHA256 簽章密鑰 `WEBHOOK_SECRET`）：
-
-```env
-WEBHOOK_URL=https://your-webhook.example.com/events
-WEBHOOK_SECRET=<選填：用於產生 X-Avia-Signature>
-```
-
-每次發生 `feed`、`pet` 或 `meal_confirmed` 事件時，後端會 `POST` 以下 JSON 格式（若設定了 `WEBHOOK_SECRET`，請求標頭會附上 `X-Avia-Signature: sha256=<hmac>` 供對方驗章）：
-
-```json
-{
-  "event": "feed",
-  "timestamp": 1798800000000,
-  "data": { "food": "胡蘿蔔", "nickname": "小飼養員", "message": "好好吃飯！" }
-}
-```
-
-### 5. OBS 網頁端既有控制接口
-
-`public/obs/js/pet-controls.js` 完整保留原本的網頁控制方式：
-- 全域函式：`window.AVIA_FEED()`、`window.AVIA_HAPPY()`
-- 同源訊息：`postMessage({ type: 'AVIA_FEED' }, location.origin)`、`postMessage({ type: 'AVIA_HAPPY' }, location.origin)`
-- 實況本機測試鍵盤：`F`（餵食 + 音效）、`H`（開心動畫）、`N`（僅測試音效）、點擊鼠兔（開心動畫）
+本倉庫**不包含任何真實 API Key 或金鑰**；需要接回原本的外部服務時，填入對應設定即可自動啟用：
+- **Firebase RTDB 鏡像**：`.env` 填入 `FIREBASE_DATABASE_URL`、`FIREBASE_AUTH_TOKEN`
+- **Google Analytics**：`public/js/config/runtime.config.js` 填入 `GA_MEASUREMENT_ID`
+- **前後端分離**：`runtime.config.js` 填入 `API_BASE_URL` ＋ `.env` 填入 `CORS_ORIGIN`
+- **外部 Bot Webhook**：`.env` 填入 `INTEGRATION_API_KEY`、`WEBHOOK_URL`、`WEBHOOK_SECRET`

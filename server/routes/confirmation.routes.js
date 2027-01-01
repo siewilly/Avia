@@ -1,5 +1,5 @@
 import { sendJson } from '../http/response.js';
-import { getDayConfirmations } from '../repositories/meal-confirmation.repo.js';
+import { getDayConfirmations, getLatestDayFeedback } from '../repositories/meal-confirmation.repo.js';
 import { getTaipeiDayKey } from '../utils/time.js';
 
 export function createConfirmationRoutes({ db, nowFn }) {
@@ -8,7 +8,8 @@ export function createConfirmationRoutes({ db, nowFn }) {
       const now = nowFn();
       const dayKey = getTaipeiDayKey(now);
       const confirmations = getDayConfirmations(db, dayKey);
-      sendJson(res, 200, { serverNow: now, dayKey, confirmations });
+      const latestFeedback = getLatestDayFeedback(db, dayKey);
+      sendJson(res, 200, { serverNow: now, dayKey, confirmations, latestFeedback });
     },
   };
 }

@@ -1,0 +1,109 @@
+.avia-page {
+  max-width: 520px;
+  margin: 22px auto 40px;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.avia-card h2 {
+  font-size: 17px;
+  margin: 0 0 10px;
+}
+
+.avia-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+button.avia-chip {
+  padding: 6px 11px;
+  border-radius: 99px;
+  background: #fff0f5;
+  border: 1px solid #f2c6d7;
+  color: #8f4d66;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+button.avia-chip:active {
+  transform: scale(0.97);
+}
+
+.avia-meal-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+}
+
+.avia-meal-btn {
+  width: 100%;
+  padding: 15px 16px;
+  font-size: 16px;
+  border-radius: 16px;
+}
+
+.avia-meal-btn.confirmed {
+  background: var(--confirmed-bg);
+  color: var(--confirmed-ink);
+  border: 1px solid #b7e4c7;
+}
+
+.avia-pref-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.avia-pref-row:last-child {
+  border-bottom: 0;
+}
+
+.avia-select {
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid #eadde3;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.avia-tip {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #fff7fa;
+  border: 1px dashed #ecc4d3;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #805b6a;
+}
+
+.avia-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.avia-switch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pink-strong);
+}
+
+.avia-feedback-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}

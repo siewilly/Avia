@@ -105,6 +105,7 @@ export function createUserAuthRoutes({ db, config, secret, nowFn }) {
         id: account.id,
         username: account.username,
         nickname: account.nickname,
+        isAdmin: Boolean(account.isAdmin),
       };
       const cookie = issueSessionCookie(req, user.id, now);
       sendJson(res, 200, { authenticated: true, user }, { 'Set-Cookie': cookie });

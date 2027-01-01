@@ -6,6 +6,7 @@ export function initSchema(db) {
       nickname TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       created_ip_hash TEXT NOT NULL,
+      is_admin INTEGER NOT NULL DEFAULT 0 CHECK (is_admin IN (0, 1)),
       created_at INTEGER NOT NULL,
       last_login_at INTEGER NOT NULL
     );
@@ -124,5 +125,68 @@ export function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_user_affection_leaderboard
       ON user_affection (total_points DESC, updated_at ASC);
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      admin_id INTEGER NOT NULL,
+      endpoint TEXT NOT NULL UNIQUE,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      device_label TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      last_used_at INTEGER NOT NULL,
+      FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS owner_preferences (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      dnd_enabled INTEGER NOT NULL DEFAULT 0 CHECK (dnd_enabled IN (0, 1)),
+      reminder_interval_ms INTEGER NOT NULL DEFAULT 900000,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS meal_reminder_logs (
+      day_key TEXT NOT NULL,
+      meal_id TEXT NOT NULL CHECK (meal_id IN ('breakfast', 'lunch', 'dinner')),
+      last_notified_at INTEGER NOT NULL,
+      notify_count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day_key, meal_id)
+    );
   `);
+
+  // Safe migration for existing databases missing users.is_admin
+  const userColumns = db.prepare('PRAGMA table_info(users)').all();
+  if (!userColumns.some((col) => col.name === 'is_admin')) {
+    db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
+  }
+
+  // Safe migration for existing databases missing meal_confirmations.note
+  const columns = db.prepare('PRAGMA table_info(meal_confirmations)').all();
+  if (!columns.some((col) => col.name === 'note')) {
+    db.exec("ALTER TABLE meal_confirmations ADD COLUMN note TEXT NOT NULL DEFAULT ''");
+  }
+
+  // Safe migration if push_subscriptions still references legacy admins table
+  const pushFks = db.prepare('PRAGMA foreign_key_list(push_subscriptions)').all();
+  if (pushFks.some((fk) => fk.table === 'admins')) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      db.exec(`
+        DROP TABLE push_subscriptions;
+        CREATE TABLE push_subscriptions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          admin_id INTEGER NOT NULL,
+          endpoint TEXT NOT NULL UNIQUE,
+          p256dh TEXT NOT NULL,
+          auth TEXT NOT NULL,
+          device_label TEXT NOT NULL DEFAULT '',
+          created_at INTEGER NOT NULL,
+          last_used_at INTEGER NOT NULL,
+          FOREIGN KEY (admin_id) REFERENCES users (id) ON DELETE CASCADE
+        );
+      `);
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
 }

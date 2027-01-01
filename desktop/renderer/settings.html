@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Avia 桌寵設定</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: #fff5fa;
+      color: #5b3145;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+    h1 {
+      font-size: 18px;
+      margin: 0 0 12px;
+      color: #b44374;
+    }
+    .card {
+      background: #fff;
+      border: 1.5px solid #f4c6da;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(155, 77, 114, 0.08);
+    }
+    label.field {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: #7c405c;
+    }
+    input[type="text"],
+    input[type="email"],
+    input[type="password"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1.5px solid #e9b7cb;
+      font-size: 13px;
+      margin-bottom: 10px;
+      color: #4f2a3c;
+    }
+    .radio-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+    .btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(135deg, #f27aa8, #df5c90);
+      color: #fff;
+    }
+    .btn.secondary {
+      background: #ffe7f1;
+      color: #8f3e63;
+    }
+    .btn.row-gap {
+      margin-right: 6px;
+    }
+    .status {
+      font-size: 12px;
+      color: #8a526c;
+      margin-top: 6px;
+      min-height: 16px;
+    }
+    .hidden { display: none; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: #e6f7ef;
+      color: #21734b;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .volume-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .volume-row input[type="range"] { flex: 1; }
+  </style>
+</head>
+<body>
+  <h1>🐰 Avia 桌寵設定</h1>
+
+  <section class="card">
+    <label class="field" for="serverUrl">伺服器網址</label>
+    <input id="serverUrl" type="text" placeholder="http://localhost:5000" />
+
+    <label class="field">使用模式</label>
+    <div class="radio-row">
+      <label><input type="radio" name="mode" value="viewer" /> 觀眾端（陪看互動）</label>
+      <label><input type="radio" name="mode" value="owner" /> Avia 主播端（吃飯提醒）</label>
+    </div>
+
+    <label class="field" for="volume">音效音量：<span id="volumeText">70%</span></label>
+    <div class="volume-row">
+      <input id="volume" type="range" min="0" max="100" value="70" />
+    </div>
+
+    <label class="check-row">
+      <input id="autoStart" type="checkbox" />
+      <span>開機時自動啟動桌寵</span>
+    </label>
+
+    <label class="check-row">
+      <input id="desktopNotifications" type="checkbox" />
+      <span>開啟桌面系統通知（桌寵提醒彈窗）</span>
+    </label>
+
+    <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px;">
+      <button id="saveBtn" class="btn" type="button">儲存設定</button>
+      <button id="reconnectBtn" class="btn secondary" type="button">重新連線</button>
+      <button id="testDesktopNotifBtn" class="btn secondary" type="button">🔔 測試桌面通知</button>
+    </div>
+    <div id="saveStatus" class="status"></div>
+  </section>
+
+  <section id="ownerCard" class="card hidden">
+    <label class="field">Avia 主播端登入（吃飯提醒與一鍵回報）</label>
+
+    <label class="check-row" style="margin-bottom: 10px;">
+      <input id="notifyOnFeed" type="checkbox" />
+      <span>觀眾餵食時也跳桌面系統通知（60 秒節流）</span>
+    </label>
+
+    <div id="adminLoginArea">
+      <input id="adminUsername" type="text" placeholder="已授權的管理員帳號" />
+      <input id="adminPassword" type="password" placeholder="管理員密碼" />
+      <button id="adminLoginBtn" class="btn" type="button">登入主播帳號</button>
+    </div>
+
+    <div id="adminLoggedInArea" class="hidden">
+      <div id="adminPill" class="pill">已登入</div>
+      <label class="check-row" style="margin-bottom: 10px;">
+        <input id="dndToggle" type="checkbox" />
+        <span>勿擾模式（暫停手機推播與桌寵提醒）</span>
+      </label>
+      <button id="openAviaMobileBtn" class="btn secondary row-gap" type="button">開啟手機回報頁</button>
+      <button id="adminLogoutBtn" class="btn secondary" type="button">登出</button>
+    </div>
+    <div id="adminStatus" class="status"></div>
+  </section>
+
+  <script src="settings.js"></script>
+</body>
+</html>

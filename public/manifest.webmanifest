@@ -1,0 +1,18 @@
+{
+  "name": "Avia Feeding Center",
+  "short_name": "Avia 餵食",
+  "description": "Avia VTuber 互動餵食中心與吃飯提醒回報",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff8fb",
+  "theme_color": "#ed9db9",
+  "icons": [
+    {
+      "src": "/obs/assets/happy_01.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -123,6 +123,101 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pet-stage-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notify-optin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border-radius: 99px;
+  border: 1px solid #f0bfd2;
+  background: #fff;
+  color: #a64d72;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px #8b657214;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.notify-optin-btn:hover {
+  background: #fff2f7;
+  border-color: #e493b2;
+}
+
+.notify-optin-btn.enabled {
+  background: #e9f8f0;
+  border-color: #9ed9ba;
+  color: #26784f;
+}
+
+.avia-feedback-banner {
+  margin-top: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: #fff0f5;
+  border: 1px solid #f2c4d6;
+  color: #8b4761;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.avia-feedback-banner.pulse {
+  animation: feedbackPulse 0.65s ease;
+}
+
+.avia-reply-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translate(-50%, -18px);
+  max-width: min(520px, calc(100vw - 28px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 999px;
+  background: rgba(255, 248, 251, 0.98);
+  border: 2px solid #ef9ebe;
+  box-shadow: 0 10px 28px rgba(155, 77, 114, 0.24);
+  color: #7c3555;
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  z-index: 999;
+}
+
+.avia-reply-toast.show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+.avia-reply-toast-close {
+  border: 0;
+  background: transparent;
+  color: #a66481;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+@keyframes feedbackPulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(233, 121, 166, 0.45); }
+  50% { transform: scale(1.02); box-shadow: 0 0 0 8px rgba(233, 121, 166, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(233, 121, 166, 0); }
+}
+
 @media (max-width: 700px) {
   .pet-stage-viewport {
     height: 205px;

@@ -93,10 +93,11 @@ async function handleSubmit() {
         nickname: nicknameInput.value.trim(),
         password,
       });
+      window.location.href = '../';
     } else {
-      await loginUser({ username, password });
+      const res = await loginUser({ username, password });
+      window.location.href = res?.user?.isAdmin ? '../avia/' : '../';
     }
-    window.location.href = '../';
   } catch (err) {
     statusEl.textContent = err.message || '操作失敗，請稍後再試';
     submitBtn.disabled = false;
@@ -130,6 +131,10 @@ setMode(initialMode);
 fetchCurrentUser()
   .then((data) => {
     if (data.authenticated && data.user) {
+      if (data.user.isAdmin) {
+        window.location.replace('../avia/');
+        return;
+      }
       showLoggedIn(data.user);
     }
   })

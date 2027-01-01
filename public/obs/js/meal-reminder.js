@@ -96,6 +96,17 @@ export function createMealReminder({ reminderEl }) {
     checkTimerId = setInterval(checkReminder, OBS_TIMING.REMINDER_CHECK_MS);
   }
 
+  function showExternalReminder(text) {
+    if (!reminderEl) return;
+    reminderEl.textContent = text;
+    reminderEl.style.display = 'block';
+    if (hideTimerId) clearTimeout(hideTimerId);
+    hideTimerId = setTimeout(() => {
+      reminderEl.style.display = 'none';
+      hideTimerId = null;
+    }, OBS_TIMING.REMINDER_VISIBLE_MS);
+  }
+
   function stop() {
     if (checkTimerId) {
       clearInterval(checkTimerId);
@@ -105,5 +116,5 @@ export function createMealReminder({ reminderEl }) {
     hideBanner();
   }
 
-  return { start, stop, applyConfirmations };
+  return { start, stop, applyConfirmations, showExternalReminder };
 }

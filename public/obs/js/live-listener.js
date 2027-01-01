@@ -14,6 +14,12 @@ export function startObsLiveListener({ animator, reminderEl }) {
         mealReminder.applyConfirmations(payload.dayKey, payload.confirmations);
       }
     },
+    meal_reminder: (payload) => {
+      const text = payload?.body
+        ? `${payload.title || '🍚 Avia，該吃飯囉！'} ${payload.body}`
+        : payload?.title || '🍚 Avia，該吃飯囉！';
+      mealReminder.showExternalReminder(text);
+    },
   });
 
   return () => {
