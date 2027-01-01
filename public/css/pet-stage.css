@@ -123,6 +123,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+.avia-feedback-banner {
+  margin-top: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: #fff0f5;
+  border: 1px solid #f2c4d6;
+  color: #8b4761;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
 @media (max-width: 700px) {
   .pet-stage-viewport {
     height: 205px;

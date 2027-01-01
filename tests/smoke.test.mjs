@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server/app.js';
+import { encryptWebPushPayload } from '../server/push/web-push.js';
 import { upsertAdmin } from '../server/repositories/admin.repo.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -768,6 +770,166 @@ try {
     gesture.destroy();
     delete globalThis.window;
     delete globalThis.document;
+  }
+}
+
+// 16. PWA assets, Web Push (VAPID + RFC 8291), throttled aggregated reminders, DND & two-way feedback
+{
+  let pushNow = Date.parse('2027-01-01T17:30:00+08:00');
+  const pushCalls = [];
+  let pushStatusCode = 201;
+  const mockPushFetch = async (url, init = {}) => {
+    pushCalls.push({ url: String(url), headers: init.headers || {}, body: init.body });
+    return { ok: pushStatusCode >= 200 && pushStatusCode < 300, status: pushStatusCode };
+  };
+
+  const wApp = createApp({
+    configOverrides: { DB_PATH: ':memory:', HOST: '127.0.0.1', PORT: 0 },
+    secret: 'test-secret-key-for-web-push-012345678901',
+    nowFn: () => pushNow,
+    fetchImpl: mockPushFetch,
+    enableScheduler: false,
+  });
+  await new Promise((resolve) => wApp.server.listen(0, '127.0.0.1', resolve));
+  const wUrl = `http://127.0.0.1:${wApp.server.address().port}`;
+  const wDeskSse = collectSseEvents(`${wUrl}/api/events/stream?channel=desktop`);
+  const wPubSse = collectSseEvents(`${wUrl}/api/events/stream?channel=public`);
+  const wObsSse = collectSseEvents(`${wUrl}/api/events/stream?channel=obs`);
+
+  try {
+    await Promise.all([wDeskSse.ready, wPubSse.ready, wObsSse.ready]);
+
+    // Static PWA routes
+    for (const r of ['/manifest.webmanifest', '/sw.js', '/avia/']) {
+      const res = await fetch(`${wUrl}${r}`);
+      assert.equal(res.status, 200, `Expected 200 for ${r}`);
+    }
+
+    // Valid VAPID public key (uncompressed P-256 = 65 bytes starting with 0x04)
+    const { publicKey } = await (await fetch(`${wUrl}/api/push/vapid-public-key`)).json();
+    const pubKeyBuf = Buffer.from(publicKey, 'base64url');
+    assert.equal(pubKeyBuf.length, 65);
+    assert.equal(pubKeyBuf[0], 0x04);
+
+    // Direct RFC 8291 encryption check
+    const uaEcdh = crypto.createECDH('prime256v1');
+    uaEcdh.generateKeys();
+    const p256dh = uaEcdh.getPublicKey().toString('base64url');
+    const auth = crypto.randomBytes(16).toString('base64url');
+    const encrypted = encryptWebPushPayload({
+      payloadText: JSON.stringify({ title: 'Test', body: 'Hello' }),
+      p256dhBase64Url: p256dh,
+      authBase64Url: auth,
+    });
+    assert.ok(encrypted.length > 86 + 16);
+    assert.equal(encrypted.readUInt32BE(16), 4096);
+    assert.equal(encrypted.readUInt8(20), 65);
+
+    // Admin login + settings + push subscription
+    upsertAdmin(wApp.db, { email: 'avia@example.com', password: 'avia-password-123', now: pushNow });
+    const adminLogin = await fetch(`${wUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'avia@example.com', password: 'avia-password-123' }),
+    });
+    assert.equal(adminLogin.status, 200);
+    const adminCookie = `avia_admin_sid=${extractCookieValue(adminLogin, 'avia_admin_sid').value}`;
+
+    const setPrefs = await (
+      await fetch(`${wUrl}/api/admin/reminder-settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ dndEnabled: false, reminderIntervalMs: 900000 }),
+      })
+    ).json();
+    assert.equal(setPrefs.preferences.reminderIntervalMs, 900000);
+    await waitForEvent(wDeskSse.events, 'owner_preferences');
+
+    const subRes = await (
+      await fetch(`${wUrl}/api/admin/push/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({
+          subscription: { endpoint: 'https://push.example.com/sub/1', keys: { p256dh, auth } },
+          deviceLabel: 'Test Phone',
+        }),
+      })
+    ).json();
+    assert.equal(subRes.subscriptionCount, 1);
+
+    // Feed triggers aggregated meal_reminder on desktop SSE + single Web Push
+    const reg = await fetch(`${wUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'push_fan', nickname: '推播小幫手', password: 'password1' }),
+    });
+    const fanCookie = `avia_user_sid=${extractCookieValue(reg, 'avia_user_sid').value}`;
+    const feedRes = await fetch(`${wUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: fanCookie },
+      body: JSON.stringify({ food: '胡蘿蔔', message: '記得吃晚餐！' }),
+    });
+    assert.equal(feedRes.status, 201);
+
+    const reminderEv = await waitForEvent(wDeskSse.events, 'meal_reminder');
+    assert.equal(reminderEv.data.mealId, 'dinner');
+    assert.equal(reminderEv.data.feedCount, 1);
+    assert.equal(reminderEv.data.userCount, 1);
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(pushCalls.length, 1);
+    assert.equal(pushCalls[0].headers['Content-Encoding'], 'aes128gcm');
+    assert.match(pushCalls[0].headers.Authorization, /^vapid t=/);
+
+    // Immediate re-evaluation is throttled (no duplicate push)
+    const throttled = await wApp.reminderScheduler.evaluateAndNotify();
+    assert.equal(throttled.notified, false);
+    assert.equal(throttled.reason, 'throttled');
+    assert.equal(pushCalls.length, 1);
+
+    // Two-way meal confirmation with note broadcasts to public, obs, and desktop
+    const confirmRes = await (
+      await fetch(`${wUrl}/api/admin/confirmations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+        body: JSON.stringify({ mealId: 'dinner', note: '我去吃晚餐囉！' }),
+      })
+    ).json();
+    assert.equal(confirmRes.latestFeedback.note, '我去吃晚餐囉！');
+    for (const sse of [wPubSse, wObsSse, wDeskSse]) {
+      const ev = await waitForEvent(sse.events, 'meal_confirmed');
+      assert.equal(ev.data.latestFeedback.note, '我去吃晚餐囉！');
+    }
+
+    const today = await (await fetch(`${wUrl}/api/confirmations/today`)).json();
+    assert.equal(today.latestFeedback.mealId, 'dinner');
+    assert.equal(today.latestFeedback.note, '我去吃晚餐囉！');
+
+    // No more pushes after confirmation even after throttle window passes
+    pushNow += 3600000;
+    const afterConfirm = await wApp.reminderScheduler.evaluateAndNotify();
+    assert.equal(afterConfirm.notified, false);
+    assert.equal(afterConfirm.reason, 'already_confirmed');
+
+    // Expired subscription (410) is auto-removed during test push
+    pushStatusCode = 410;
+    const testRes = await (
+      await fetch(`${wUrl}/api/admin/push/test`, {
+        method: 'POST',
+        headers: { Cookie: adminCookie },
+      })
+    ).json();
+    assert.equal(testRes.result.removed, 1);
+    const afterClean = await (
+      await fetch(`${wUrl}/api/admin/reminder-settings`, { headers: { Cookie: adminCookie } })
+    ).json();
+    assert.equal(afterClean.subscriptionCount, 0);
+
+    console.log('PASS 16: PWA assets, VAPID/RFC 8291 Web Push, throttled aggregated reminder, and two-way feedback');
+  } finally {
+    wDeskSse.close();
+    wPubSse.close();
+    wObsSse.close();
+    await wApp.close();
   }
 }
 

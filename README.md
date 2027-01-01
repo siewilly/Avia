@@ -12,6 +12,8 @@ Avia VTuber 互動餵食網站 & OBS 透明鼠兔桌寵。
 - **三餐互動餵食**：支援 `日常飼料`、`胡蘿蔔`、`小點心` 與選填留言；依台灣時間（`Asia/Taipei`）開放早餐 `08:00–10:00`、午餐 `12:00–13:00`、晚餐 `17:00–19:00`，即時顯示剩餘次數與冷卻倒數。
 - **直接撫摸 Avia**：首頁中央放大互動舞台，支援滑鼠／手指在鼠兔身上**來回撫摸**（冒出愛心粒子與撫摸進度條），集滿進度即觸發開心彈跳並同步實況 OBS；由後端管控每日次數與冷卻。
 - **OBS 透明桌寵**：5 狀態幀動畫（`idle` / `walk` / `sleep` / `eat` / `happy`）、餵食提示音、餵食動畫佇列與三餐未確認提醒橫幅。
+- **跨平台桌面桌寵（`desktop/`，Windows / Linux）**：支援**觀眾端**與 **Avia 主播端**雙模式；透明置頂可拖曳、滑鼠來回撫摸冒愛心、系統匣常駐，主播端可收聚合吃飯提醒並一鍵回報，觀眾端即時同步看到「我去吃飯囉！」回饋氣泡。
+- **手機端 PWA 回報與 Web Push（`/avia/`）**：零外部套件實作 VAPID + RFC 8291（`aes128gcm`）推播，含聚合節流、勿擾模式（DND）、回報頻率設定與快速語句按鈕；確認後即時回饋給首頁、OBS 與桌寵。
 - **管理員控制台**：內建於首頁右上角，帳號密碼雜湊存於 SQLite；登入後可一鍵確認今日早／午／晚餐並透過 SSE 即時停止 OBS 提醒。
 - **好感度羈絆系統**：個人等級只增不減（Lv.1 剛註冊 → Lv.2 約 3 天 → Lv.3 約 1 週 → Lv.4 約 1 個月 → Lv.5 半年 → Lv.6 一年），含「今日最愛食物」輪換加分、連續餵食加成、餵食紀錄稱號徽章、Top 5 排行榜，以及升級時 OBS 額外彈跳慶祝動畫。
 - **即時代理與安全性**：`HttpOnly; SameSite=Lax` Session Cookie、`crypto.scrypt` 加鹽密碼雜湊、Token SHA-256 雜湊儲存、SQLite 原子交易限流、同源 `Origin` 檢查與 IP 防分身機制。
@@ -74,6 +76,19 @@ npm run start:preview
 | 登入頁面 | `http://localhost:5000/auth/?mode=login` |
 | OBS 透明鼠兔桌寵 | `http://localhost:5000/obs/` |
 | 首頁嵌入預覽模式（無音效、無提醒） | `http://localhost:5000/obs/?embed=home` |
+| Avia 手機端 PWA 回報與推播頁 | `http://localhost:5000/avia/` |
+
+### 跨平台桌寵（Windows / Linux，選用）
+
+主網站伺服器維持零外部依賴；桌寵 App 獨立位於 [`desktop/`](desktop/README.md)：
+
+```bash
+cd desktop
+npm install
+npm start
+```
+
+詳情與打包指令（`build:win` / `build:linux`）請參閱 `desktop/README.md`。
 
 ### OBS Browser Source 設定建議
 
@@ -114,17 +129,23 @@ npm run start:preview
 │   ├── security/             # 密碼雜湊、Cookie、Session 驗證
 │   ├── repositories/         # 資料庫原子交易與查詢層
 │   ├── realtime/             # SSE 廣播與心跳
+│   ├── push/                 # 零依賴 VAPID 與 RFC 8291 Web Push 加密
+│   ├── services/             # 聚合吃飯提醒排程服務
 │   ├── http/                 # JSON 解析、IP 取得、靜態檔與路由分派
 │   ├── routes/               # REST API 與 SSE 端點
 │   └── utils/                # 台北時區計算
 ├── public/
-│   ├── index.html            # 觀眾互動首頁 + 管理員控制台
+│   ├── index.html            # 觀眾互動首頁 + 管理員控制台 + 回饋橫幅
+│   ├── manifest.webmanifest  # PWA 設定檔
+│   ├── sw.js                 # Web Push Service Worker
 │   ├── auth/                 # 獨立註冊／登入頁面
+│   ├── avia/                 # 手機端 PWA 回報與推播設定頁
 │   ├── css/                  # 設計變數、版面、元件、登入與管理員樣式
 │   ├── js/                   # 前端設定、API/SSE 核心、服務層與功能模組
 │   └── obs/                  # 唯一一份 OBS 桌寵頁面、樣式、動畫引擎與素材
+├── desktop/                  # 跨平台 Electron 桌面桌寵（Windows / Linux）
 └── tests/
-    └── smoke.test.mjs        # 靜態資源、權限、限流、SSE 與狀態機整合測試
+    └── smoke.test.mjs        # 靜態資源、權限、限流、SSE、推播與狀態機整合測試
 ```
 
 ---
@@ -142,7 +163,10 @@ npm run start:preview
 | `pet_usage` | 依 `user` / `ip`、日期追蹤摸摸次數與冷卻 |
 | `feed_events` | 餵食紀錄主表（公開 API 不暴露 `user_id` / `ip_hash`） |
 | `pet_events` | 摸摸紀錄 |
-| `meal_confirmations` | 實況主每日用餐確認狀態 |
+| `meal_confirmations` | 實況主每日用餐確認狀態與回報小語 |
+| `owner_preferences` | 主播端勿擾模式（DND）與聚合提醒間隔 |
+| `push_subscriptions` | 手機 PWA Web Push 訂閱資訊 |
+| `meal_reminder_logs` | 每餐提醒節流紀錄 |
 | `user_affection` | 個人好感度總分、等級、連續餵食天數與當日上限紀錄 |
 | `admins` / `admin_sessions` | 管理員帳號與 Session |
 
@@ -178,7 +202,12 @@ npm run start:preview
 | `POST /api/admin/login` | 公開 | 管理員登入 |
 | `POST /api/admin/logout` | 公開 | 管理員登出 |
 | `POST /api/admin/confirmations` | 需管理員 | 確認某餐次已用餐並即時通知 OBS |
-| `GET /api/events/stream?channel=public\|obs` | 公開 | SSE 即時事件串流 |
+| `GET /api/events/stream?channel=public\|obs\|desktop` | 公開 | SSE 即時事件串流 |
+| `GET /api/push/vapid-public-key` | 公開 | 取得伺服器 VAPID 公鑰（供手機 PWA 訂閱推播） |
+| `GET / POST /api/admin/reminder-settings` | 需管理員 | 讀取／更新勿擾模式（DND）與提醒間隔 |
+| `POST /api/admin/push/subscribe` | 需管理員 | 新增或更新手機 Web Push 訂閱 |
+| `POST /api/admin/push/unsubscribe` | 需管理員 | 移除手機 Web Push 訂閱 |
+| `POST /api/admin/push/test` | 需管理員 | 發送測試通知至桌面桌寵與已訂閱手機 |
 | `POST /api/integrations/feed` | `X-API-Key` | （選用）外部系統觸發餵食與 OBS 動畫 |
 | `POST /api/integrations/pet` | `X-API-Key` | （選用）外部系統觸發摸摸與 OBS 動畫 |
 | `POST /api/integrations/confirmations` | `X-API-Key` | （選用）外部系統確認某餐次已用餐 |

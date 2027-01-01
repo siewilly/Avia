@@ -124,5 +124,38 @@ export function initSchema(db) {
 
     CREATE INDEX IF NOT EXISTS idx_user_affection_leaderboard
       ON user_affection (total_points DESC, updated_at ASC);
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      admin_id INTEGER NOT NULL,
+      endpoint TEXT NOT NULL UNIQUE,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      device_label TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      last_used_at INTEGER NOT NULL,
+      FOREIGN KEY (admin_id) REFERENCES admins (id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS owner_preferences (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      dnd_enabled INTEGER NOT NULL DEFAULT 0 CHECK (dnd_enabled IN (0, 1)),
+      reminder_interval_ms INTEGER NOT NULL DEFAULT 900000,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS meal_reminder_logs (
+      day_key TEXT NOT NULL,
+      meal_id TEXT NOT NULL CHECK (meal_id IN ('breakfast', 'lunch', 'dinner')),
+      last_notified_at INTEGER NOT NULL,
+      notify_count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day_key, meal_id)
+    );
   `);
+
+  // Safe migration for existing databases missing meal_confirmations.note
+  const columns = db.prepare('PRAGMA table_info(meal_confirmations)').all();
+  if (!columns.some((col) => col.name === 'note')) {
+    db.exec("ALTER TABLE meal_confirmations ADD COLUMN note TEXT NOT NULL DEFAULT ''");
+  }
 }

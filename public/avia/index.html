@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ed9db9">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <title>Avia 吃飯回報與推播</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/auth.css">
+  <link rel="stylesheet" href="../css/avia-mobile.css">
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">💗 Avia <span>回報小幫手</span></div>
+      <div class="tiny">手機吃飯回報・推播通知・勿擾設定</div>
+    </div>
+    <a class="btn-link secondary" href="../">← 回首頁</a>
+  </header>
+
+  <main class="avia-page">
+    <section class="panel avia-card" id="aviaLoginCard">
+      <h2>🔐 登入管理員帳號</h2>
+      <p class="tiny">此頁面供 Avia 本人快速回報用餐與開啟手機推播通知。</p>
+      <input class="field" id="aviaEmail" type="email" autocomplete="username" placeholder="管理員 Email">
+      <input class="field" id="aviaPassword" type="password" autocomplete="current-password" placeholder="密碼">
+      <button id="aviaLoginBtn" type="button" style="width:100%">登入</button>
+      <div class="status" id="aviaLoginStatus"></div>
+    </section>
+
+    <div id="aviaMainArea" style="display:none; flex-direction:column; gap:14px">
+      <section class="panel avia-card">
+        <div class="row" style="justify-content:space-between">
+          <span class="pill" id="aviaAccountPill">已登入</span>
+          <button class="secondary" id="aviaLogoutBtn" type="button" style="padding:7px 12px;font-size:13px">登出</button>
+        </div>
+      </section>
+
+      <section class="panel avia-card">
+        <h2>🍚 一鍵回報吃飯（同步回饋給所有觀眾與桌寵）</h2>
+        <div class="avia-chip-row">
+          <button class="avia-chip" type="button" data-quick-note="正在吃飯 🍽️">正在吃飯 🍽️</button>
+          <button class="avia-chip" type="button" data-quick-note="吃飽啦 💗">吃飽啦 💗</button>
+          <button class="avia-chip" type="button" data-quick-note="喝杯飲料中 🧋">喝杯飲料中 🧋</button>
+        </div>
+        <input class="field" id="aviaNoteInput" maxlength="60" placeholder="選填：想跟飼養員說的一句話（最多 60 字）">
+        <div class="avia-meal-grid">
+          <button class="avia-meal-btn" data-avia-confirm="breakfast" type="button">我吃早餐了！</button>
+          <button class="avia-meal-btn" data-avia-confirm="lunch" type="button">我吃午餐了！</button>
+          <button class="avia-meal-btn" data-avia-confirm="dinner" type="button">我吃晚餐了！</button>
+        </div>
+        <div class="status" id="aviaConfirmStatus"></div>
+      </section>
+
+      <section class="panel avia-card">
+        <h2>🔔 手機推播通知（PWA Web Push）</h2>
+        <div class="tiny" id="pushStatusText">偵測中…</div>
+        <div class="avia-feedback-btn-row">
+          <button id="pushEnableBtn" type="button">開啟手機推播</button>
+          <button class="secondary" id="pushDisableBtn" type="button" style="display:none">關閉推播</button>
+          <button class="secondary" id="pushTestBtn" type="button">發送測試通知</button>
+        </div>
+        <div class="avia-tip">
+          📱 <b>iPhone / iPad 提示</b>：請先用 Safari 開啟本頁，點底部「分享 → 加入主畫面」，再從主畫面圖示打開並點擊「開啟手機推播」即可收到通知（iOS 16.4+）。
+        </div>
+      </section>
+
+      <section class="panel avia-card">
+        <h2>🌙 勿擾模式與提醒間隔</h2>
+        <div class="avia-pref-row">
+          <span>勿擾模式（開啟後暫停所有提醒推播）</span>
+          <label class="avia-switch">
+            <input type="checkbox" id="dndToggle">
+            <span id="dndLabel">關閉</span>
+          </label>
+        </div>
+        <div class="avia-pref-row">
+          <span>未吃飯時彙整提醒間隔</span>
+          <select class="avia-select" id="intervalSelect">
+            <option value="900000">每 15 分鐘</option>
+            <option value="1800000">每 30 分鐘</option>
+            <option value="3600000">每 60 分鐘</option>
+          </select>
+        </div>
+        <div class="status" id="prefStatus"></div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

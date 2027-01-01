@@ -1,5 +1,7 @@
+import { $ } from './core/dom.js';
 import { initAnalytics } from './core/analytics.js';
 import { connectSse } from './core/sse-client.js';
+import { formatTaipeiTime } from './core/time.js';
 import { initAdminAuth } from './features/admin-auth.js';
 import { createAdminConfirmations } from './features/admin-confirmations.js';
 import { createAffectionCard } from './features/affection-card.js';
@@ -9,10 +11,12 @@ import { initFoodSelector } from './features/food-selector.js';
 import { createLeaderboard } from './features/leaderboard.js';
 import { renderMealSchedule } from './features/meal-schedule.js';
 import { initPetAction } from './features/pet-action.js';
+import { notifyPreviewCelebrate } from './features/preview-bridge.js';
 import { createQuotaBanner } from './features/quota-banner.js';
 import { initUserAuth } from './features/user-auth.js';
 import { fetchLeaderboard } from './services/affection.service.js';
 import { fetchRecentFeeds } from './services/feed.service.js';
+import { fetchTodayConfirmations } from './services/meal-confirmation.service.js';
 
 initAnalytics();
 const foodSelector = initFoodSelector();
@@ -83,8 +87,31 @@ async function loadInitialLeaderboard() {
   }
 }
 
+function renderAviaFeedback(feedback) {
+  const banner = $('aviaFeedbackBanner');
+  if (!banner) return;
+  if (!feedback || !feedback.mealLabel) {
+    banner.style.display = 'none';
+    return;
+  }
+  const timeText = formatTaipeiTime(feedback.confirmedAt);
+  const noteText = feedback.note ? `：「${feedback.note}」` : '！';
+  banner.textContent = `💗 Avia 已回報吃過${feedback.mealLabel}${noteText}${timeText ? `（${timeText}）` : ''}`;
+  banner.style.display = 'block';
+}
+
+async function loadInitialFeedback() {
+  try {
+    const data = await fetchTodayConfirmations();
+    renderAviaFeedback(data.latestFeedback);
+  } catch {
+    // Non-fatal
+  }
+}
+
 loadInitialFeeds();
 loadInitialLeaderboard();
+loadInitialFeedback();
 quotaBanner.syncFromServer();
 userAuth.restoreSession();
 adminAuth.restoreSession();
@@ -99,6 +126,10 @@ connectSse('public', {
   meal_confirmed: (payload) => {
     if (payload?.confirmations) {
       adminConfirmations.applyConfirmations(payload.confirmations);
+    }
+    if (payload?.latestFeedback) {
+      renderAviaFeedback(payload.latestFeedback);
+      notifyPreviewCelebrate();
     }
   },
 });

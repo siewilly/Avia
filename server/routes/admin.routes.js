@@ -10,19 +10,40 @@ import {
 import {
   confirmMeal,
   getDayConfirmations,
+  getLatestDayFeedback,
 } from '../repositories/meal-confirmation.repo.js';
+import {
+  countPushSubscriptions,
+  deletePushSubscription,
+  getOwnerPreferences,
+  updateOwnerPreferences,
+  upsertPushSubscription,
+} from '../repositories/reminder.repo.js';
 import { buildSetCookie, parseCookies } from '../security/cookies.js';
 import { verifyPassword } from '../security/crypto.js';
 import { getTaipeiDayKey } from '../utils/time.js';
 
-export function createAdminRoutes({ db, config, eventBus, integrations, nowFn }) {
+export function createAdminRoutes({ db, config, eventBus, integrations, vapid, reminderScheduler, nowFn }) {
   function getAuthenticatedAdmin(req, now) {
     const cookies = parseCookies(req.headers.cookie);
     const rawToken = cookies[config.ADMIN_COOKIE_NAME];
     return findSessionAdmin(db, rawToken, now);
   }
 
+  function requireAdmin(req, res, now) {
+    const admin = getAuthenticatedAdmin(req, now);
+    if (!admin) {
+      sendJson(res, 401, { error: '請先登入管理員帳號', code: 'UNAUTHORIZED' });
+      return null;
+    }
+    return admin;
+  }
+
   return {
+    'GET /api/push/vapid-public-key': (_req, res) => {
+      sendJson(res, 200, { publicKey: vapid?.publicKey || '' });
+    },
+
     'GET /api/admin/me': (req, res) => {
       const admin = getAuthenticatedAdmin(req, nowFn());
       if (!admin) {
@@ -94,11 +115,8 @@ export function createAdminRoutes({ db, config, eventBus, integrations, nowFn })
 
     'POST /api/admin/confirmations': async (req, res) => {
       const now = nowFn();
-      const admin = getAuthenticatedAdmin(req, now);
-      if (!admin) {
-        sendJson(res, 401, { error: '請先登入管理員帳號', code: 'UNAUTHORIZED' });
-        return;
-      }
+      const admin = requireAdmin(req, res, now);
+      if (!admin) return;
 
       const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
       const mealId = String(body.mealId ?? '').trim();
@@ -108,19 +126,83 @@ export function createAdminRoutes({ db, config, eventBus, integrations, nowFn })
       }
 
       const dayKey = getTaipeiDayKey(now);
-      confirmMeal(db, { dayKey, mealId, confirmedBy: admin.id, now });
+      confirmMeal(db, { dayKey, mealId, note: body.note, confirmedBy: admin.id, now });
       const confirmations = getDayConfirmations(db, dayKey);
+      const latestFeedback = getLatestDayFeedback(db, dayKey);
 
       const payload = {
         dayKey,
         mealId,
         confirmedAt: now,
         confirmations,
+        latestFeedback,
       };
-      eventBus.broadcast(['obs', 'public'], 'meal_confirmed', payload);
+      eventBus.broadcast(['obs', 'public', 'desktop'], 'meal_confirmed', payload);
       integrations?.emitMealConfirmed(payload);
 
-      sendJson(res, 200, { ok: true, dayKey, mealId, confirmations });
+      sendJson(res, 200, { ok: true, ...payload });
+    },
+
+    'GET /api/admin/reminder-settings': (req, res) => {
+      const admin = requireAdmin(req, res, nowFn());
+      if (!admin) return;
+      const preferences = getOwnerPreferences(db);
+      const subscriptionCount = countPushSubscriptions(db);
+      sendJson(res, 200, { preferences, subscriptionCount });
+    },
+
+    'POST /api/admin/reminder-settings': async (req, res) => {
+      const now = nowFn();
+      const admin = requireAdmin(req, res, now);
+      if (!admin) return;
+
+      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
+      const preferences = updateOwnerPreferences(db, {
+        dndEnabled: typeof body.dndEnabled === 'boolean' ? body.dndEnabled : undefined,
+        reminderIntervalMs: body.reminderIntervalMs,
+        now,
+      });
+      eventBus.broadcast(['desktop'], 'owner_preferences', preferences);
+      sendJson(res, 200, { ok: true, preferences });
+    },
+
+    'POST /api/admin/push/subscribe': async (req, res) => {
+      const now = nowFn();
+      const admin = requireAdmin(req, res, now);
+      if (!admin) return;
+
+      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
+      const sub = body.subscription || body;
+      upsertPushSubscription(db, {
+        adminId: admin.id,
+        endpoint: sub.endpoint,
+        p256dh: sub.keys?.p256dh,
+        auth: sub.keys?.auth,
+        deviceLabel: body.deviceLabel || req.headers['user-agent'] || '',
+        now,
+      });
+      sendJson(res, 201, { ok: true, subscriptionCount: countPushSubscriptions(db) });
+    },
+
+    'POST /api/admin/push/unsubscribe': async (req, res) => {
+      const admin = requireAdmin(req, res, nowFn());
+      if (!admin) return;
+
+      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
+      if (body.endpoint) {
+        deletePushSubscription(db, body.endpoint);
+      }
+      sendJson(res, 200, { ok: true, subscriptionCount: countPushSubscriptions(db) });
+    },
+
+    'POST /api/admin/push/test': async (req, res) => {
+      const admin = requireAdmin(req, res, nowFn());
+      if (!admin) return;
+
+      const result = reminderScheduler
+        ? await reminderScheduler.sendTestPush()
+        : { total: 0, sent: 0, removed: 0 };
+      sendJson(res, 200, { ok: true, result });
     },
   };
 }

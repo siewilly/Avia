@@ -15,7 +15,7 @@ export function createEventBus({ heartbeatMs = 25000 } = {}) {
   }
 
   function addClient(req, res, channel) {
-    const safeChannel = channel === 'obs' ? 'obs' : 'public';
+    const safeChannel = channel === 'obs' || channel === 'desktop' ? channel : 'public';
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',

@@ -5,6 +5,7 @@ import { createDatabase } from './db/connection.js';
 import { initSchema } from './db/schema.js';
 import { createRouter } from './http/router.js';
 import { createIntegrationDispatcher } from './integrations/dispatcher.js';
+import { getOrCreateVapidKeys } from './push/vapid.js';
 import { createEventBus } from './realtime/event-bus.js';
 import { findAdminByEmail, upsertAdmin } from './repositories/admin.repo.js';
 import { createAdminRoutes } from './routes/admin.routes.js';
@@ -17,15 +18,23 @@ import { createIntegrationRoutes } from './routes/integration.routes.js';
 import { createPetRoutes } from './routes/pet.routes.js';
 import { createPreviewRoutes } from './routes/preview.routes.js';
 import { createUserAuthRoutes } from './routes/user-auth.routes.js';
+import { createReminderScheduler } from './services/reminder-scheduler.js';
 
 export function createApp({
   configOverrides = {},
   secret: providedSecret,
   nowFn = () => Date.now(),
   fetchImpl = fetch,
+  enableScheduler = true,
 } = {}) {
   const config = createAppConfig(configOverrides);
   const secret = providedSecret || getOrCreateAppSecret(config.SECRET_FILE);
+  const vapid = getOrCreateVapidKeys({
+    vapidFilePath: config.DB_PATH === ':memory:' ? null : config.VAPID_FILE,
+    envPublicKey: config.VAPID_PUBLIC_KEY,
+    envPrivateKey: config.VAPID_PRIVATE_KEY,
+    subject: config.VAPID_SUBJECT,
+  });
 
   const db = createDatabase(config.DB_PATH);
   initSchema(db);
@@ -39,6 +48,17 @@ export function createApp({
 
   const eventBus = createEventBus({ heartbeatMs: config.SSE_HEARTBEAT_MS });
   const integrations = createIntegrationDispatcher({ config, fetchImpl });
+  const reminderScheduler = createReminderScheduler({
+    db,
+    eventBus,
+    vapid,
+    fetchImpl,
+    nowFn,
+    intervalMs: enableScheduler ? config.REMINDER_SCHEDULER_MS : 0,
+  });
+  if (enableScheduler) {
+    reminderScheduler.start();
+  }
 
   let previewAnytimeFeed = false;
   const isAnytimeFeedEnabled = () => Boolean(config.PREVIEW_MODE && previewAnytimeFeed);
@@ -46,11 +66,20 @@ export function createApp({
   const routeHandlers = {
     ...createHealthRoutes({ nowFn }),
     ...createUserAuthRoutes({ db, config, secret, nowFn }),
-    ...createFeedRoutes({ db, config, secret, eventBus, integrations, nowFn, isAnytimeFeedEnabled }),
+    ...createFeedRoutes({
+      db,
+      config,
+      secret,
+      eventBus,
+      integrations,
+      reminderScheduler,
+      nowFn,
+      isAnytimeFeedEnabled,
+    }),
     ...createPetRoutes({ db, config, secret, eventBus, integrations, nowFn }),
     ...createConfirmationRoutes({ db, nowFn }),
     ...createAffectionRoutes({ db }),
-    ...createAdminRoutes({ db, config, eventBus, integrations, nowFn }),
+    ...createAdminRoutes({ db, config, eventBus, integrations, vapid, reminderScheduler, nowFn }),
     ...createEventsRoutes({ eventBus }),
     ...(config.INTEGRATION_API_KEY
       ? createIntegrationRoutes({ db, config, eventBus, integrations, nowFn })
@@ -76,6 +105,7 @@ export function createApp({
 
   function close() {
     return new Promise((resolve) => {
+      reminderScheduler.stop();
       eventBus.closeAll();
       server.close(() => {
         try {
@@ -88,5 +118,5 @@ export function createApp({
     });
   }
 
-  return { server, db, config, eventBus, integrations, close };
+  return { server, db, config, vapid, eventBus, integrations, reminderScheduler, close };
 }

@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ed9db9">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>Avia Feeding Center</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -55,6 +57,7 @@
           <span class="stroke-meter-text" id="strokeMeterText">0%</span>
         </div>
       </div>
+      <div class="avia-feedback-banner" id="aviaFeedbackBanner" style="display:none"></div>
     </section>
 
     <div class="grid">
@@ -123,6 +126,7 @@
       <div id="adminArea" style="display:none">
         <div class="row">
           <span class="pill">管理員已登入</span>
+          <a class="btn-link secondary" href="avia/" style="padding:7px 12px;font-size:13px">📱 手機回報與推播頁</a>
           <button class="secondary" id="logoutBtn" type="button">登出</button>
         </div>
         <h3>今天的用餐確認</h3>

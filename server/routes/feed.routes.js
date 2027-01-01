@@ -28,6 +28,7 @@ export function createFeedRoutes({
   secret,
   eventBus,
   integrations,
+  reminderScheduler,
   nowFn,
   isAnytimeFeedEnabled = () => false,
 }) {
@@ -142,19 +143,22 @@ export function createFeedRoutes({
           allowAnytime: isAnytimeFeedEnabled(),
         });
 
-        eventBus.broadcast(['public', 'obs'], 'feed', result.event);
+        eventBus.broadcast(['public', 'obs', 'desktop'], 'feed', result.event);
         if (result.affection?.gainedPoints > 0) {
           eventBus.broadcast(['public'], 'leaderboard', {
             entries: getAffectionLeaderboard(db),
           });
         }
         if (result.affection?.leveledUp) {
-          eventBus.broadcast(['obs'], 'level_up', {
+          eventBus.broadcast(['obs', 'desktop'], 'level_up', {
             level: result.affection.status.level,
             title: result.affection.status.title,
           });
         }
         integrations?.emitFeed(result.event);
+        reminderScheduler?.evaluateAndNotify().catch((err) => {
+          console.warn('Reminder check after feed failed:', err.message);
+        });
         sendJson(res, 201, result);
       } catch (err) {
         if (err.status && err.status < 500) {

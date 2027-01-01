@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Avia Desktop Pet</title>
+  <link rel="stylesheet" href="pet.css" />
+</head>
+<body>
+  <div id="petRoot" class="pet-root">
+    <div id="toolbar" class="toolbar interactive">
+      <span id="statusDot" class="status-dot connecting" title="連線中…"></span>
+      <button id="settingsBtn" class="icon-btn" type="button" title="設定">⚙</button>
+    </div>
+
+    <div id="bubble" class="bubble interactive hidden" role="status" aria-live="polite">
+      <button id="bubbleClose" class="bubble-close" type="button" aria-label="關閉">×</button>
+      <div id="bubbleTitle" class="bubble-title"></div>
+      <div id="bubbleBody" class="bubble-body"></div>
+      <div id="bubbleActions" class="bubble-actions hidden">
+        <div class="quick-notes">
+          <button type="button" class="chip" data-note="我去吃飯囉！">我去吃飯囉</button>
+          <button type="button" class="chip" data-note="吃飽啦～">吃飽啦</button>
+        </div>
+        <button id="confirmMealBtn" class="confirm-btn" type="button">✅ 我去吃飯了！</button>
+      </div>
+    </div>
+
+    <div id="heartsLayer" class="hearts-layer" aria-hidden="true"></div>
+
+    <div id="petStage" class="pet-stage interactive" title="拖曳移動視窗，滑鼠來回摸頭互動，右鍵開啟設定">
+      <img id="petImg" class="pet-img" alt="Avia 鼠兔桌寵" draggable="false" />
+    </div>
+  </div>
+
+  <script src="pet.js"></script>
+</body>
+</html>
