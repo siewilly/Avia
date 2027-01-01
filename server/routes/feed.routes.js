@@ -1,0 +1,147 @@
+import {
+  FEED_COOLDOWN_MS,
+  MAX_FEEDS_PER_MEAL,
+  MAX_PETS_PER_DAY,
+  PET_COOLDOWN_MS,
+  RECENT_FEED_LIMIT,
+} from '../config/domain.config.js';
+import { getClientIp, readJsonBody } from '../http/request.js';
+import { sendJson } from '../http/response.js';
+import {
+  getQuotaStatus,
+  getRecentFeeds,
+  recordFeedWithQuota,
+} from '../repositories/feed.repo.js';
+import { getPetQuotaStatus } from '../repositories/pet.repo.js';
+import { hashIp } from '../security/crypto.js';
+import { getAuthenticatedUser } from '../security/user-session.js';
+import { getActiveMeal, getTaipeiDayKey } from '../utils/time.js';
+
+export function createFeedRoutes({
+  db,
+  config,
+  secret,
+  eventBus,
+  integrations,
+  nowFn,
+  isAnytimeFeedEnabled = () => false,
+}) {
+  return {
+    'GET /api/quota': (req, res) => {
+      const now = nowFn();
+      const dayKey = getTaipeiDayKey(now);
+      const allowAnytime = isAnytimeFeedEnabled();
+      const meal =
+        getActiveMeal(now) ||
+        (allowAnytime
+          ? { id: 'dinner', start: 0, end: 24, label: '預覽測試', rangeLabel: '預覽全天開放' }
+          : null);
+      const user = getAuthenticatedUser(req, {
+        db,
+        cookieName: config.USER_COOKIE_NAME,
+        now,
+      });
+
+      if (!user) {
+        sendJson(res, 200, {
+          authenticated: false,
+          user: null,
+          serverNow: now,
+          dayKey,
+          previewMode: Boolean(config.PREVIEW_MODE),
+          anytimeFeed: Boolean(allowAnytime),
+          meal: meal
+            ? { id: meal.id, label: meal.label, rangeLabel: meal.rangeLabel, start: meal.start, end: meal.end }
+            : null,
+          feed: null,
+          pet: null,
+        });
+        return;
+      }
+
+      const ipHash = hashIp(getClientIp(req, config.TRUST_PROXY), secret);
+      const feed = getQuotaStatus(db, {
+        userId: user.id,
+        ipHash,
+        now,
+        maxPerMeal: MAX_FEEDS_PER_MEAL,
+        maxPerMealByIp: config.MAX_FEEDS_PER_MEAL_BY_IP,
+        cooldownMs: FEED_COOLDOWN_MS,
+        allowAnytime,
+      });
+      const pet = getPetQuotaStatus(db, {
+        userId: user.id,
+        ipHash,
+        now,
+        maxPerDay: MAX_PETS_PER_DAY,
+        maxPerDayByIp: config.MAX_PETS_PER_DAY_BY_IP,
+        cooldownMs: PET_COOLDOWN_MS,
+      });
+
+      sendJson(res, 200, {
+        authenticated: true,
+        user,
+        serverNow: now,
+        dayKey,
+        previewMode: Boolean(config.PREVIEW_MODE),
+        anytimeFeed: Boolean(allowAnytime),
+        meal: feed.meal,
+        feed,
+        pet,
+      });
+    },
+
+    'GET /api/feeds': (_req, res, reqUrl) => {
+      const rawLimit = Number(reqUrl.searchParams.get('limit')) || RECENT_FEED_LIMIT;
+      const entries = getRecentFeeds(db, rawLimit);
+      sendJson(res, 200, { entries });
+    },
+
+    'POST /api/feeds': async (req, res) => {
+      const now = nowFn();
+      const user = getAuthenticatedUser(req, {
+        db,
+        cookieName: config.USER_COOKIE_NAME,
+        now,
+      });
+      if (!user) {
+        sendJson(res, 401, {
+          error: '請先註冊或登入帳號再餵食 Avia',
+          code: 'AUTH_REQUIRED',
+        });
+        return;
+      }
+
+      const ipHash = hashIp(getClientIp(req, config.TRUST_PROXY), secret);
+      const body = await readJsonBody(req, config.MAX_JSON_BODY_BYTES);
+
+      try {
+        const result = recordFeedWithQuota(db, {
+          userId: user.id,
+          ipHash,
+          food: body.food,
+          // Always bind feed records to the authenticated account's nickname
+          nickname: user.nickname,
+          message: body.message,
+          now,
+          maxPerMeal: MAX_FEEDS_PER_MEAL,
+          maxPerMealByIp: config.MAX_FEEDS_PER_MEAL_BY_IP,
+          cooldownMs: FEED_COOLDOWN_MS,
+          allowAnytime: isAnytimeFeedEnabled(),
+        });
+
+        eventBus.broadcast(['public', 'obs'], 'feed', result.event);
+        integrations?.emitFeed(result.event);
+        sendJson(res, 201, result);
+      } catch (err) {
+        if (err.status && err.status < 500) {
+          const payload = { error: err.message, code: err.code || 'REQUEST_ERROR' };
+          if (err.quota) payload.feedQuota = err.quota;
+          sendJson(res, err.status, payload);
+          return;
+        }
+        throw err;
+      }
+    },
+  };
+}

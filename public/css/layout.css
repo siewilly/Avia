@@ -1,0 +1,107 @@
+header {
+  padding: 17px max(20px, calc((100vw - 1040px) / 2));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffffdf;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.brand {
+  font-weight: 900;
+  font-size: 20px;
+}
+
+.brand span {
+  color: var(--pink-accent);
+}
+
+.wrap {
+  max-width: 1040px;
+  margin: 26px auto;
+  padding: 0 18px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 18px;
+  align-items: center;
+  background: linear-gradient(120deg, #fff, var(--pale));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 23px;
+  box-shadow: 0 10px 28px #8b65720c;
+}
+
+h1 {
+  font-size: clamp(27px, 5vw, 42px);
+  margin: 8px 0;
+}
+
+.hero p {
+  line-height: 1.8;
+  color: #857781;
+}
+
+.peticon {
+  height: 190px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 20px;
+  background: radial-gradient(circle, #fff 0 20%, #f9dce7 75%);
+  position: relative;
+}
+
+.peticon iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  display: block;
+}
+
+.petcaption {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  background: #ffffffd9;
+  border-radius: 99px;
+  padding: 3px 8px;
+  font-size: 10px;
+  color: #987887;
+  pointer-events: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.foot {
+  text-align: center;
+  padding: 25px;
+  color: #998d93;
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .hero,
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .peticon {
+    height: 120px;
+  }
+
+  .wrap {
+    margin: 16px auto;
+  }
+}

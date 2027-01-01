@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>註冊／登入 — Avia Feeding Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/tokens.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/auth.css">
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">🐭 Avia <span>Feeding Center</span></div>
+      <div class="tiny">帳號與顯示暱稱綁定</div>
+    </div>
+    <a class="btn-link secondary" href="../">← 回到餵食中心</a>
+  </header>
+
+  <main class="auth-page">
+    <section class="panel auth-card">
+      <span class="pill">MEMBER · 鼠兔飼養員</span>
+      <h1 id="authHeading">登入飼養員帳號</h1>
+      <p id="authSubtitle">登入後即可餵食與摸摸 Avia；註冊時設定的顯示暱稱會直接綁定於你的帳號。</p>
+
+      <div class="auth-done" id="alreadyLoggedIn">
+        <div id="loggedInSummary">目前登入中</div>
+        <div class="row">
+          <a class="btn-link" href="../">回到餵食中心</a>
+          <button class="secondary" id="authPageLogoutBtn" type="button">登出</button>
+        </div>
+      </div>
+
+      <div id="authFormBox">
+        <div class="auth-tabs">
+          <button class="auth-tab active" id="authTabLogin" type="button">登入</button>
+          <button class="auth-tab" id="authTabRegister" type="button">註冊</button>
+        </div>
+
+        <label class="tiny" for="authUsername">帳號</label>
+        <input class="field" id="authUsername" maxlength="20" autocomplete="username" placeholder="3–20 碼英文字母、數字或底線">
+
+        <div id="registerNicknameGroup" style="display:none">
+          <label class="tiny" for="authNickname">顯示暱稱（必填）</label>
+          <input class="field" id="authNickname" maxlength="20" placeholder="路過的鼠兔飼養員">
+          <div class="auth-hint">註冊後將與帳號綁定，所有餵食紀錄都會顯示此暱稱。</div>
+        </div>
+
+        <label class="tiny" for="authPassword">密碼</label>
+        <input class="field" id="authPassword" type="password" maxlength="72" autocomplete="current-password" placeholder="至少 6 個字元">
+
+        <div id="registerConfirmGroup" style="display:none">
+          <label class="tiny" for="authPasswordConfirm">確認密碼</label>
+          <input class="field" id="authPasswordConfirm" type="password" maxlength="72" autocomplete="new-password" placeholder="再次輸入密碼">
+        </div>
+
+        <button class="auth-submit-full" id="authSubmitBtn" type="button">登入帳號</button>
+        <div class="auth-status" id="authStatus"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="foot">Avia Feeding Center · 免費餵食，讓鼠兔每天都吃飽飽 💗</div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

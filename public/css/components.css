@@ -1,0 +1,154 @@
+.tiny {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+#quota {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.preview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed #e6b8ca;
+  background: var(--surface);
+  font-size: 12px;
+  color: #845d6d;
+  cursor: pointer;
+}
+
+.preview-toggle input {
+  accent-color: var(--pink-strong);
+  margin: 0;
+}
+
+.panel {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 23px;
+  box-shadow: 0 10px 28px #8b65720c;
+}
+
+.panel h2 {
+  font-size: 18px;
+  margin: 0 0 14px;
+}
+
+.panel-spaced {
+  margin-top: 16px;
+}
+
+.list-heading {
+  margin-top: 20px;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 11px 16px;
+  background: var(--pink-strong);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #f2edf0;
+  color: #685d64;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.foods {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.food {
+  padding: 12px 5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.food b {
+  display: block;
+  font-size: 27px;
+}
+
+.food.selected {
+  outline: 3px solid #efb2c8;
+}
+
+.field {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #eadde3;
+  border-radius: var(--radius-sm);
+  margin: 5px 0 12px;
+}
+
+.status {
+  min-height: 22px;
+  font-size: 13px;
+  color: #9b7184;
+  margin-top: 9px;
+}
+
+.pill {
+  display: inline-block;
+  background: #ffe3ed;
+  color: #b65e80;
+  border-radius: 99px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.meal {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  margin: 7px 0;
+  font-size: 13px;
+}
+
+.list {
+  max-height: 250px;
+  overflow: auto;
+}
+
+.item {
+  padding: 11px;
+  border-radius: 12px;
+  background: var(--surface);
+  margin: 7px 0;
+  font-size: 13px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}

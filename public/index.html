@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Avia Feeding Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">🐭 Avia <span>Feeding Center</span></div>
+      <div class="tiny">今天也要記得吃飯喔！</div>
+    </div>
+    <div class="header-actions">
+      <div class="header-group" id="headerGuestActions">
+        <a class="btn-link secondary" href="auth/?mode=login">登入</a>
+        <a class="btn-link" href="auth/?mode=register">註冊</a>
+      </div>
+      <div class="header-group" id="headerUserActions" style="display:none">
+        <span class="pill" id="headerUserLabel"></span>
+        <button class="secondary" id="userLogoutBtn" type="button">登出</button>
+      </div>
+      <button class="secondary" id="adminToggle" type="button">管理員</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <span class="pill">FREE TO FEED · 免費投餵</span>
+        <h1>歡迎來到 Avia 鼠兔餵食中心！</h1>
+        <p>餵食 Avia、摸摸 Avia，讓鼠兔補充滿滿能量！每位觀眾在早餐、午餐、晚餐時段各有 3 次餵食機會，同一觀眾每 3 分鐘可餵食一次。</p>
+      </div>
+      <div class="peticon">
+        <iframe id="aviaHomePet" src="obs/?embed=home" title="Avia 動態鼠兔" loading="eager"></iframe>
+        <span class="petcaption">Avia 正在活動中 💗</span>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>🥣 今天想餵 Avia 什麼？</h2>
+        <div class="foods" id="foodList">
+          <div class="food selected" data-food="日常飼料"><b>🥣</b><small>日常飼料</small></div>
+          <div class="food" data-food="胡蘿蔔"><b>🥕</b><small>胡蘿蔔</small></div>
+          <div class="food" data-food="小點心"><b>🍓</b><small>小點心</small></div>
+        </div>
+
+        <div class="auth-prompt" id="userAuthPrompt">
+          <div>餵食與摸摸前請先登入或註冊帳號（顯示暱稱會於註冊時與帳號綁定）。</div>
+          <div class="row">
+            <a class="btn-link" href="auth/?mode=login">前往登入</a>
+            <a class="btn-link secondary" href="auth/?mode=register">前往註冊</a>
+          </div>
+        </div>
+
+        <div class="bound-nickname" id="boundNicknameBox">
+          目前使用暱稱：<b id="boundNicknameText"></b>
+          <span class="tiny" id="boundUsernameText"></span>
+        </div>
+
+        <label class="tiny" for="message">留言（選填）</label>
+        <textarea class="field" id="message" rows="2" maxlength="100" placeholder="今天也要好好吃飯喔！"></textarea>
+        <div class="row">
+          <button id="feedBtn" type="button">🥣 請先登入後餵食</button>
+          <button class="secondary" id="petBtn" type="button">💗 請先登入後摸摸</button>
+        </div>
+        <div class="status" id="feedStatus">選擇食物並送出餵食，讓 Avia 動起來！</div>
+        <div class="tiny" id="quota"></div>
+        <label class="preview-toggle" id="previewToggleBox" style="display:none">
+          <input type="checkbox" id="previewAnytimeCheck">
+          <span>🧪 預覽開關：忽略三餐時段限制（方便非用餐時間測試餵食）</span>
+        </label>
+      </section>
+
+      <section class="panel">
+        <h2>⏰ Avia 的吃飯時間</h2>
+        <div id="mealSchedule">
+          <div class="meal"><b>早餐</b><span>08:00–10:00</span></div>
+          <div class="meal"><b>午餐</b><span>12:00–13:00</span></div>
+          <div class="meal"><b>晚餐</b><span>17:00–19:00</span></div>
+        </div>
+        <p class="tiny">所有時段以台灣時間計算。沒有人餵食時，Avia 會繼續自己走動、休息和睡覺。</p>
+        <h2 class="list-heading">💬 最近的餵食紀錄</h2>
+        <div class="list" id="publicList">等待大家來餵鼠兔…</div>
+      </section>
+    </div>
+
+    <section class="panel admin panel-spaced" id="adminPanel">
+      <h2>🔐 管理員控制台</h2>
+      <div id="loginBox">
+        <input class="field" id="email" type="email" placeholder="管理員 Email">
+        <input class="field" id="password" type="password" placeholder="密碼">
+        <button id="loginBtn" type="button">登入管理員</button>
+        <div class="status" id="loginStatus"></div>
+      </div>
+      <div id="adminArea" style="display:none">
+        <div class="row">
+          <span class="pill">管理員已登入</span>
+          <button class="secondary" id="logoutBtn" type="button">登出</button>
+        </div>
+        <h3>今天的用餐確認</h3>
+        <div class="row">
+          <button data-confirm="breakfast" type="button">我吃早餐了！</button>
+          <button data-confirm="lunch" type="button">我吃午餐了！</button>
+          <button data-confirm="dinner" type="button">我吃晚餐了！</button>
+        </div>
+        <div class="status" id="confirmStatus"></div>
+        <p class="tiny">按下後會停止該餐次的 OBS 提醒。</p>
+        <h3>最新餵食紀錄</h3>
+        <div class="list" id="adminFeedList"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="foot">Avia Feeding Center · 免費餵食，讓鼠兔每天都吃飽飽 💗</div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

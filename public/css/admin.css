@@ -1,0 +1,13 @@
+.admin {
+  display: none;
+}
+
+.admin.show {
+  display: block;
+}
+
+button[data-confirm].confirmed {
+  background: var(--confirmed-bg);
+  color: var(--confirmed-ink);
+  border: 1px solid #b7e4c7;
+}

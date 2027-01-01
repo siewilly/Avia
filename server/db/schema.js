@@ -1,0 +1,112 @@
+export function initSchema(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      nickname TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      created_ip_hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      last_login_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_users_created_ip_time
+      ON users (created_ip_hash, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_expires_at
+      ON user_sessions (expires_at);
+
+    CREATE TABLE IF NOT EXISTS login_attempts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ip_hash TEXT NOT NULL,
+      username TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_login_attempts_lookup
+      ON login_attempts (ip_hash, username, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS feed_usage (
+      scope_type TEXT NOT NULL CHECK (scope_type IN ('user', 'ip')),
+      scope_key TEXT NOT NULL,
+      day_key TEXT NOT NULL,
+      meal_id TEXT NOT NULL CHECK (meal_id IN ('breakfast', 'lunch', 'dinner')),
+      feed_count INTEGER NOT NULL CHECK (feed_count >= 0),
+      last_fed_at INTEGER NOT NULL,
+      PRIMARY KEY (scope_type, scope_key, day_key, meal_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS pet_usage (
+      scope_type TEXT NOT NULL CHECK (scope_type IN ('user', 'ip')),
+      scope_key TEXT NOT NULL,
+      day_key TEXT NOT NULL,
+      pet_count INTEGER NOT NULL CHECK (pet_count >= 0),
+      last_pet_at INTEGER NOT NULL,
+      PRIMARY KEY (scope_type, scope_key, day_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS feed_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      ip_hash TEXT NOT NULL,
+      food TEXT NOT NULL,
+      nickname TEXT NOT NULL,
+      message TEXT NOT NULL,
+      day_key TEXT NOT NULL,
+      meal_id TEXT NOT NULL CHECK (meal_id IN ('breakfast', 'lunch', 'dinner')),
+      meal_label TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users (id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_events_created_at
+      ON feed_events (created_at DESC, id DESC);
+
+    CREATE TABLE IF NOT EXISTS pet_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      ip_hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users (id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_pet_events_user_time
+      ON pet_events (user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS meal_confirmations (
+      day_key TEXT NOT NULL,
+      meal_id TEXT NOT NULL CHECK (meal_id IN ('breakfast', 'lunch', 'dinner')),
+      confirmed INTEGER NOT NULL CHECK (confirmed = 1),
+      confirmed_by INTEGER,
+      confirmed_at INTEGER NOT NULL,
+      PRIMARY KEY (day_key, meal_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS admins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      password_hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_sessions (
+      token_hash TEXT PRIMARY KEY,
+      admin_id INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (admin_id) REFERENCES admins (id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires_at
+      ON admin_sessions (expires_at);
+  `);
+}

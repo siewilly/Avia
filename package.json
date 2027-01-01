@@ -1,0 +1,12 @@
+{
+  "name": "avia-feeding-center",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "start:preview": "TRUST_PROXY=true PREVIEW_MODE=true node server/index.js",
+    "tunnel": "cloudflared tunnel --url http://127.0.0.1:5000",
+    "create-admin": "node scripts/create-admin.mjs",
+    "test": "node tests/smoke.test.mjs"
+  }
+}

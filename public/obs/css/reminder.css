@@ -1,0 +1,26 @@
+#mealReminder {
+  display: none;
+  position: fixed;
+  left: 50%;
+  top: 7%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 12px 20px;
+  border-radius: 22px;
+  background: #fff0f5ee;
+  border: 3px solid #e99bb7;
+  color: #684b58;
+  font: 700 clamp(14px, 2.2vw, 24px) 'Noto Sans TC', sans-serif;
+  line-height: 1.4;
+  box-shadow: 0 8px 30px #0002;
+  z-index: 99;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+body.embed-home #mealReminder {
+  display: none !important;
+}

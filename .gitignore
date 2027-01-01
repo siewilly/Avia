@@ -1,0 +1,10 @@
+data/
+.env
+*.db
+*.db-wal
+*.db-shm
+node_modules/
+.DS_Store
+Thumbs.db
+*.zip
+README.local.md

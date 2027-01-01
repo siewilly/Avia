@@ -1,0 +1,579 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createApp } from '../server/app.js';
+import { upsertAdmin } from '../server/repositories/admin.repo.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
+
+function extractCookieValue(res, name) {
+  const list = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+  for (const header of list) {
+    const first = header.split(';')[0];
+    const eq = first.indexOf('=');
+    if (eq > 0 && first.slice(0, eq).trim() === name) {
+      return { value: first.slice(eq + 1).trim(), raw: header };
+    }
+  }
+  return null;
+}
+
+function collectSseEvents(url) {
+  const events = [];
+  let buffer = '';
+  let req = null;
+
+  const ready = new Promise((resolve, reject) => {
+    req = http.get(url, (res) => {
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        buffer += chunk;
+        while (buffer.includes('\n\n')) {
+          const idx = buffer.indexOf('\n\n');
+          const block = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+          let eventName = 'message';
+          let dataRaw = '';
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) eventName = line.slice(6).trim();
+            if (line.startsWith('data:')) dataRaw += line.slice(5).trim();
+          }
+          if (dataRaw) {
+            const parsed = JSON.parse(dataRaw);
+            events.push({ event: eventName, data: parsed });
+            if (eventName === 'connected') resolve();
+          }
+        }
+      });
+    });
+    req.on('error', reject);
+  });
+
+  return {
+    ready,
+    events,
+    close: () => {
+      if (req) req.destroy();
+    },
+  };
+}
+
+async function waitForEvent(events, name, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const found = events.find((item) => item.event === name);
+    if (found) return found;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error(`Timed out waiting for SSE event "${name}"`);
+}
+
+function listPublicRoutes(dir, prefix = '') {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (entry.name === 'assets') continue;
+      out.push(...listPublicRoutes(path.join(dir, entry.name), rel));
+    } else {
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
+// 1. Static import resolution across all frontend JS files
+{
+  const jsFiles = [];
+  function walk(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.js')) jsFiles.push(p);
+    }
+  }
+  walk(PUBLIC_DIR);
+  for (const file of jsFiles) {
+    const src = fs.readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+      const target = path.resolve(path.dirname(file), m[1]);
+      assert.equal(fs.existsSync(target), true, `Broken import in ${file} -> ${m[1]}`);
+    }
+  }
+  console.log(`PASS 1: All relative imports resolved across ${jsFiles.length} frontend JS files`);
+}
+
+// 2. storage.js SecurityError fallback test
+{
+  globalThis.window = {
+    get localStorage() {
+      throw new Error('SecurityError');
+    },
+  };
+  const { safeGetItem, safeSetItem } = await import('../public/js/core/storage.js');
+  assert.equal(safeGetItem('k'), null);
+  safeSetItem('k', 42);
+  assert.equal(safeGetItem('k'), '42');
+  delete globalThis.window;
+  console.log('PASS 2: storage.js fallback on SecurityError');
+}
+
+// 3. time.js countdown & boundary test
+{
+  const time = await import('../public/js/core/time.js');
+  assert.equal(time.formatCountdown(180000), '03:00');
+  assert.equal(time.formatCountdown(61001), '01:02');
+  assert.equal(time.formatCountdown(0), '00:00');
+  assert.equal(time.getActiveMeal(Date.parse('2027-01-01T18:30:00+08:00'))?.id, 'dinner');
+  assert.equal(time.getActiveMeal(Date.parse('2027-01-01T15:00:00+08:00')), undefined);
+  console.log('PASS 3: time.js boundaries & formatCountdown');
+}
+
+// 4. pet-animator.js Bug #4 queue regression test
+{
+  const rafCbs = [];
+  let sounds = 0;
+  let fakeNow = 0;
+  globalThis.window = { innerWidth: 1280, innerHeight: 720, addEventListener: () => {} };
+  globalThis.Image = class { set src(_v) {} };
+  globalThis.requestAnimationFrame = (cb) => { rafCbs.push(cb); return rafCbs.length; };
+  globalThis.performance = { now: () => fakeNow };
+  const petEl = {
+    src: '',
+    style: { setProperty(k, v) { this[k] = v; } },
+    classList: { toggle(c, v) { this[c] = v; } },
+    offsetWidth: 100,
+    getBoundingClientRect: () => ({ width: 200 }),
+    addEventListener: () => {},
+  };
+  const { createPetAnimator } = await import('../public/obs/js/pet-animator.js');
+  const anim = createPetAnimator({ petEl, audioPlayer: { play: () => { sounds += 1; } } });
+  fakeNow = 100; rafCbs.shift()(100);
+  fakeNow = 1000; anim.triggerFeed(); anim.triggerFeed(); anim.triggerHappy();
+  assert.equal(anim.getState().mode, 'eat');
+  assert.equal(anim.getState().pendingFeeds, 1);
+  fakeNow = 4000; rafCbs.shift()(4000);
+  assert.equal(anim.getState().mode, 'eat');
+  assert.equal(anim.getState().pendingFeeds, 0);
+  fakeNow = 7000; rafCbs.shift()(7000);
+  assert.equal(anim.getState().mode, 'happy');
+  fakeNow = 9000; rafCbs.shift()(9000);
+  assert.equal(anim.getState().mode, 'idle');
+  fakeNow = 10000; anim.triggerFeed();
+  fakeNow = 13000; rafCbs.shift()(13000);
+  assert.equal(anim.getState().mode, 'happy');
+  assert.equal(sounds, 3);
+  delete globalThis.window;
+  delete globalThis.Image;
+  console.log('PASS 4: pet-animator.js eat priority & queue regression');
+}
+
+// 5. Full API + Registration + Login Lockout + User/IP Quotas + SSE + Admin Auth integration test
+let mockNow = Date.parse('2027-01-01T17:10:00+08:00');
+const { server, db, close } = createApp({
+  configOverrides: { DB_PATH: ':memory:', HOST: '127.0.0.1', PORT: 0 },
+  secret: 'test-secret-key-for-smoke-tests-0123456789',
+  nowFn: () => mockNow,
+});
+
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const { port } = server.address();
+const baseUrl = `http://127.0.0.1:${port}`;
+const sseObs = collectSseEvents(`${baseUrl}/api/events/stream?channel=obs`);
+
+try {
+  await sseObs.ready;
+
+  // Static routes + 301 + 405
+  const staticRoutes = [
+    '/',
+    '/obs/',
+    '/obs/?embed=home',
+    '/obs/assets/idle_01.png',
+    '/obs/assets/feed-notification.wav',
+    ...listPublicRoutes(PUBLIC_DIR),
+  ];
+  for (const r of new Set(staticRoutes)) {
+    const res = await fetch(`${baseUrl}${r}`);
+    assert.equal(res.status, 200, `Expected 200 for ${r}, got ${res.status}`);
+  }
+  const redirRes = await fetch(`${baseUrl}/obs?embed=home`, { redirect: 'manual' });
+  assert.equal(redirRes.status, 301);
+  assert.equal(redirRes.headers.get('location'), '/obs/?embed=home');
+  const authRedir = await fetch(`${baseUrl}/auth?mode=register`, { redirect: 'manual' });
+  assert.equal(authRedir.status, 301);
+  assert.equal(authRedir.headers.get('location'), '/auth/?mode=register');
+  const postRoot = await fetch(`${baseUrl}/`, { method: 'POST' });
+  assert.equal(postRoot.status, 405);
+  const previewOff = await fetch(`${baseUrl}/api/preview/anytime`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled: true }),
+  });
+  assert.equal(previewOff.status, 404);
+  const intOff = await fetch(`${baseUrl}/api/integrations/pet`, { method: 'POST' });
+  assert.equal(intOff.status, 404);
+  console.log(`PASS 5: ${new Set(staticRoutes).size} static routes, 301 redirects (/obs, /auth), 405, and optional endpoints disabled by default`);
+
+  // Unauthenticated access checks
+  const unauthQuota = await (await fetch(`${baseUrl}/api/quota`)).json();
+  assert.equal(unauthQuota.authenticated, false);
+  const unauthFeed = await fetch(`${baseUrl}/api/feeds`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ food: '胡蘿蔔' }),
+  });
+  assert.equal(unauthFeed.status, 401);
+  assert.equal((await unauthFeed.json()).code, 'AUTH_REQUIRED');
+  const unauthPet = await fetch(`${baseUrl}/api/pets`, { method: 'POST' });
+  assert.equal(unauthPet.status, 401);
+  assert.equal((await unauthPet.json()).code, 'AUTH_REQUIRED');
+  console.log('PASS 6: Unauthenticated feed/pet blocked with 401 AUTH_REQUIRED');
+
+  // Register without nickname must fail with 400 INVALID_NICKNAME
+  const missingNick = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'user_nonick', nickname: '   ', password: 'password1' }),
+  });
+  assert.equal(missingNick.status, 400);
+  assert.equal((await missingNick.json()).code, 'INVALID_NICKNAME');
+
+  // Register user 1 + duplicate check + IP hourly register limit (3/hr)
+  const r1 = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'user_one', nickname: '一號飼養員', password: 'password1' }),
+  });
+  assert.equal(r1.status, 201);
+  const u1CookieObj = extractCookieValue(r1, 'avia_user_sid');
+  assert.ok(u1CookieObj);
+  assert.match(u1CookieObj.raw, /HttpOnly/i);
+  const u1Cookie = `avia_user_sid=${u1CookieObj.value}`;
+
+  const dupReg = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'USER_ONE', nickname: '重複暱稱', password: 'password1' }),
+  });
+  assert.equal(dupReg.status, 409);
+
+  const r2 = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'user_two', nickname: '二號飼養員', password: 'password2' }),
+  });
+  assert.equal(r2.status, 201);
+  const u2Cookie = `avia_user_sid=${extractCookieValue(r2, 'avia_user_sid').value}`;
+
+  const r3 = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'user_three', nickname: '三號飼養員', password: 'password3' }),
+  });
+  assert.equal(r3.status, 201);
+  const u3Cookie = `avia_user_sid=${extractCookieValue(r3, 'avia_user_sid').value}`;
+
+  const r4 = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'user_four', nickname: '四號飼養員', password: 'password4' }),
+  });
+  assert.equal(r4.status, 429);
+  assert.equal((await r4.json()).code, 'REGISTER_RATE_LIMIT');
+  console.log('PASS 7: Required nickname 400, register cookie, duplicate 409, and IP 3/hr rate limit');
+
+  // Login failure lockout test (10 fails -> 429)
+  for (let i = 0; i < 10; i += 1) {
+    const fail = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'user_one', password: 'wrong' }),
+    });
+    assert.equal(fail.status, 401);
+  }
+  const locked = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'user_one', password: 'password1' }),
+  });
+  assert.equal(locked.status, 429);
+  assert.equal((await locked.json()).code, 'LOGIN_LOCKED');
+
+  // Advance 11 minutes to unlock login
+  mockNow += 11 * 60 * 1000;
+  const okLoginUser = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'user_one', password: 'password1' }),
+  });
+  assert.equal(okLoginUser.status, 200);
+  console.log('PASS 8: Login brute-force lockout (10 fails) and unlock after window');
+
+  // Feed quotas: user_one feeds 3 times (IP total = 3), cooldown enforced, spoofed nickname ignored
+  for (let i = 0; i < 3; i += 1) {
+    const res = await fetch(`${baseUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: u1Cookie },
+      body: JSON.stringify({ food: '胡蘿蔔', nickname: '偽造暱稱', message: `feed ${i + 1}` }),
+    });
+    assert.equal(res.status, 201);
+    const data = await res.json();
+    assert.equal(data.feedQuota.remaining, 2 - i);
+    assert.equal(data.event.nickname, '一號飼養員');
+    if (i === 0) {
+      assert.equal('user_id' in data.event, false);
+      assert.equal('ip_hash' in data.event, false);
+      await waitForEvent(sseObs.events, 'feed');
+      // Immediate retry blocked by cooldown
+      const cd = await fetch(`${baseUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: u1Cookie },
+        body: JSON.stringify({ food: '小點心' }),
+      });
+      assert.equal(cd.status, 429);
+      assert.equal((await cd.json()).code, 'COOLDOWN');
+      // Meanwhile user_two on same IP is NOT blocked by user_one's 3-min cooldown!
+      const u2First = await fetch(`${baseUrl}/api/feeds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: u2Cookie },
+        body: JSON.stringify({ food: '日常飼料' }),
+      });
+      assert.equal(u2First.status, 201);
+    }
+    mockNow += 181000;
+  }
+  // user_two completes remaining 2 feeds (IP total now = 6)
+  for (let i = 0; i < 2; i += 1) {
+    const res = await fetch(`${baseUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: u2Cookie },
+      body: JSON.stringify({ food: '小點心' }),
+    });
+    assert.equal(res.status, 201);
+    mockNow += 181000;
+  }
+  // user_three on same IP is blocked by IP anti-alt meal cap (6)
+  const u3Blocked = await fetch(`${baseUrl}/api/feeds`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: u3Cookie },
+    body: JSON.stringify({ food: '日常飼料' }),
+  });
+  assert.equal(u3Blocked.status, 429);
+  assert.equal((await u3Blocked.json()).code, 'QUOTA_EXHAUSTED');
+  console.log('PASS 9: Per-user feed 3/meal + cooldown, and IP anti-alt 6/meal cap');
+
+  // Pet quota: 10s cooldown + 20/day limit
+  const p1 = await fetch(`${baseUrl}/api/pets`, { method: 'POST', headers: { Cookie: u1Cookie } });
+  assert.equal(p1.status, 201);
+  assert.equal((await p1.json()).petQuota.remaining, 19);
+  await waitForEvent(sseObs.events, 'pet');
+  const pCd = await fetch(`${baseUrl}/api/pets`, { method: 'POST', headers: { Cookie: u1Cookie } });
+  assert.equal(pCd.status, 429);
+  assert.equal((await pCd.json()).code, 'PET_COOLDOWN');
+  for (let i = 1; i < 20; i += 1) {
+    mockNow += 11000;
+    const pRes = await fetch(`${baseUrl}/api/pets`, { method: 'POST', headers: { Cookie: u1Cookie } });
+    assert.equal(pRes.status, 201);
+  }
+  mockNow += 11000;
+  const p21 = await fetch(`${baseUrl}/api/pets`, { method: 'POST', headers: { Cookie: u1Cookie } });
+  assert.equal(p21.status, 429);
+  assert.equal((await p21.json()).code, 'PET_QUOTA_EXHAUSTED');
+  console.log('PASS 10: Pet 10s cooldown + 20/day cap + SSE pet event');
+
+  // Admin auth + meal confirmations + SSE meal_confirmed
+  const unauthConfirm = await fetch(`${baseUrl}/api/admin/confirmations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mealId: 'dinner' }),
+  });
+  assert.equal(unauthConfirm.status, 401);
+
+  upsertAdmin(db, { email: 'admin@example.com', password: 'secret-password-123', now: mockNow });
+  const okAdminLogin = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@example.com', password: 'secret-password-123' }),
+  });
+  assert.equal(okAdminLogin.status, 200);
+  const adminCookie = `avia_admin_sid=${extractCookieValue(okAdminLogin, 'avia_admin_sid').value}`;
+
+  const confirmRes = await fetch(`${baseUrl}/api/admin/confirmations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+    body: JSON.stringify({ mealId: 'dinner' }),
+  });
+  assert.equal(confirmRes.status, 200);
+  await waitForEvent(sseObs.events, 'meal_confirmed');
+
+  const logoutAdminRes = await fetch(`${baseUrl}/api/admin/logout`, {
+    method: 'POST',
+    headers: { Cookie: adminCookie },
+  });
+  assert.equal(logoutAdminRes.status, 200);
+  const afterLogoutConfirm = await fetch(`${baseUrl}/api/admin/confirmations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+    body: JSON.stringify({ mealId: 'lunch' }),
+  });
+  assert.equal(afterLogoutConfirm.status, 401);
+  console.log('PASS 11: Admin auth, meal confirmation, SSE broadcast, and logout');
+} finally {
+  sseObs.close();
+  await close();
+}
+
+// 12. PREVIEW_MODE toggle test (outside meal hours 15:00 Taipei)
+{
+  let previewNow = Date.parse('2027-01-01T15:00:00+08:00');
+  const pApp = createApp({
+    configOverrides: { DB_PATH: ':memory:', HOST: '127.0.0.1', PORT: 0, PREVIEW_MODE: true },
+    secret: 'test-secret-key-for-preview-tests-0123456789',
+    nowFn: () => previewNow,
+  });
+  await new Promise((resolve) => pApp.server.listen(0, '127.0.0.1', resolve));
+  const pUrl = `http://127.0.0.1:${pApp.server.address().port}`;
+  try {
+    const reg = await fetch(`${pUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'preview_user', nickname: '預覽測試員', password: 'password1' }),
+    });
+    assert.equal(reg.status, 201);
+    const cookie = `avia_user_sid=${extractCookieValue(reg, 'avia_user_sid').value}`;
+
+    // Off by default -> still blocked outside meal hours
+    const blocked = await fetch(`${pUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ food: '胡蘿蔔' }),
+    });
+    assert.equal(blocked.status, 400);
+
+    // Enable anytime toggle -> can feed at 15:00, cooldown still enforced
+    const onRes = await fetch(`${pUrl}/api/preview/anytime`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true }),
+    });
+    assert.equal(onRes.status, 200);
+    assert.equal((await onRes.json()).anytimeFeed, true);
+
+    const feedOk = await fetch(`${pUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ food: '胡蘿蔔' }),
+    });
+    assert.equal(feedOk.status, 201);
+
+    const feedCd = await fetch(`${pUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ food: '胡蘿蔔' }),
+    });
+    assert.equal(feedCd.status, 429);
+
+    // Disable again -> back to 400 outside meal hours
+    await fetch(`${pUrl}/api/preview/anytime`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    previewNow += 181000;
+    const blockedAgain = await fetch(`${pUrl}/api/feeds`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ food: '胡蘿蔔' }),
+    });
+    assert.equal(blockedAgain.status, 400);
+    console.log('PASS 12: PREVIEW_MODE anytime toggle enables off-hours testing with cooldown intact');
+  } finally {
+    await pApp.close();
+  }
+}
+
+// 13. Integration adapters (API key, CORS, Firebase RTDB mirror, Webhook signature)
+{
+  const outboundCalls = [];
+  const mockFetch = async (url, init = {}) => {
+    outboundCalls.push({ url: String(url), method: init.method || 'GET', headers: init.headers || {}, body: init.body });
+    return { ok: true, status: 200 };
+  };
+
+  const intApp = createApp({
+    configOverrides: {
+      DB_PATH: ':memory:',
+      HOST: '127.0.0.1',
+      PORT: 0,
+      CORS_ORIGIN: 'https://frontend.example.com',
+      INTEGRATION_API_KEY: 'ext-key-12345',
+      WEBHOOK_URL: 'https://hook.example.com/events',
+      WEBHOOK_SECRET: 'hook-secret',
+      FIREBASE_DATABASE_URL: 'https://example-rtdb.firebaseio.com',
+      FIREBASE_AUTH_TOKEN: 'dummy-token',
+    },
+    secret: 'test-secret-key-for-integration-0123456789',
+    fetchImpl: mockFetch,
+  });
+  await new Promise((resolve) => intApp.server.listen(0, '127.0.0.1', resolve));
+  const iUrl = `http://127.0.0.1:${intApp.server.address().port}`;
+  const iSse = collectSseEvents(`${iUrl}/api/events/stream?channel=obs`);
+  try {
+    await iSse.ready;
+
+    // CORS preflight
+    const preflight = await fetch(`${iUrl}/api/feeds`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://frontend.example.com' },
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://frontend.example.com');
+    assert.equal(preflight.headers.get('access-control-allow-credentials'), 'true');
+
+    // Wrong API key -> 401
+    const badKey = await fetch(`${iUrl}/api/integrations/pet`, {
+      method: 'POST',
+      headers: { 'X-API-Key': 'wrong' },
+    });
+    assert.equal(badKey.status, 401);
+
+    // Valid feed integration call triggers SSE + Firebase RTDB mirror + signed webhook
+    const feedRes = await fetch(`${iUrl}/api/integrations/feed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': 'ext-key-12345' },
+      body: JSON.stringify({ food: '胡蘿蔔', nickname: 'Bot', message: '外部測試' }),
+    });
+    assert.equal(feedRes.status, 200);
+    await waitForEvent(iSse.events, 'feed');
+
+    const petRes = await fetch(`${iUrl}/api/integrations/pet`, {
+      method: 'POST',
+      headers: { 'X-API-Key': 'ext-key-12345' },
+    });
+    assert.equal(petRes.status, 200);
+    await waitForEvent(iSse.events, 'pet');
+
+    // Wait briefly for fire-and-forget mock fetch calls
+    await new Promise((r) => setTimeout(r, 30));
+
+    const fbFeedCall = outboundCalls.find((c) => c.url.includes('/feedEvents/server.json?auth=dummy-token'));
+    const fbPetCall = outboundCalls.find((c) => c.url.includes('/petEvents/server.json?auth=dummy-token'));
+    const hookCall = outboundCalls.find((c) => c.url === 'https://hook.example.com/events');
+    assert.ok(fbFeedCall, 'Expected Firebase RTDB mirror POST for feedEvents');
+    assert.ok(fbPetCall, 'Expected Firebase RTDB mirror PUT for petEvents');
+    assert.ok(hookCall && String(hookCall.headers['X-Avia-Signature'] || '').startsWith('sha256='), 'Expected signed webhook');
+
+    console.log('PASS 13: Integration API key, CORS preflight, Firebase RTDB mirror, and signed webhook');
+  } finally {
+    iSse.close();
+    await intApp.close();
+  }
+}
+
+console.log('\nALL SMOKE TESTS PASSED!');

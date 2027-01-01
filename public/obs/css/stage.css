@@ -1,0 +1,36 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+#stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+}
+
+#pet {
+  position: absolute;
+  width: min(min(26vw, 300px), 42vh);
+  height: auto;
+  left: 0;
+  bottom: 5vh;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: auto;
+  cursor: pointer;
+  will-change: left, transform;
+  transform-origin: center bottom;
+  transform: scaleX(var(--facing, 1));
+}
+
+body.embed-home #pet {
+  width: min(62vw, 82vh);
+  bottom: 4%;
+}

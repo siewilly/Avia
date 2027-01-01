@@ -1,0 +1,19 @@
+@keyframes aviaHappyBounce {
+  0%,
+  100% {
+    transform: translateY(0) scaleX(var(--facing, 1)) scaleY(1);
+  }
+  25% {
+    transform: translateY(-10px) scaleX(var(--facing, 1)) scaleY(1.04);
+  }
+  50% {
+    transform: translateY(0) scaleX(var(--facing, 1)) scaleY(0.97);
+  }
+  75% {
+    transform: translateY(-6px) scaleX(var(--facing, 1)) scaleY(1.02);
+  }
+}
+
+#pet.happy {
+  animation: aviaHappyBounce 0.72s ease-in-out 2;
+}

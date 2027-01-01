@@ -1,0 +1,138 @@
+import { $ } from '../../js/core/dom.js';
+import {
+  fetchCurrentUser,
+  loginUser,
+  logoutUser,
+  registerUser,
+} from '../../js/services/user-auth.service.js';
+
+const params = new URLSearchParams(window.location.search);
+const initialMode = params.get('mode') === 'register' ? 'register' : 'login';
+
+const headingEl = $('authHeading');
+const subtitleEl = $('authSubtitle');
+const alreadyLoggedInEl = $('alreadyLoggedIn');
+const loggedInSummaryEl = $('loggedInSummary');
+const logoutBtn = $('authPageLogoutBtn');
+const formBoxEl = $('authFormBox');
+const tabLogin = $('authTabLogin');
+const tabRegister = $('authTabRegister');
+const usernameInput = $('authUsername');
+const nicknameGroup = $('registerNicknameGroup');
+const nicknameInput = $('authNickname');
+const passwordInput = $('authPassword');
+const confirmGroup = $('registerConfirmGroup');
+const confirmInput = $('authPasswordConfirm');
+const submitBtn = $('authSubmitBtn');
+const statusEl = $('authStatus');
+
+let mode = initialMode;
+
+function setMode(nextMode) {
+  mode = nextMode === 'register' ? 'register' : 'login';
+  const isRegister = mode === 'register';
+
+  tabLogin.classList.toggle('active', !isRegister);
+  tabRegister.classList.toggle('active', isRegister);
+  nicknameGroup.style.display = isRegister ? 'block' : 'none';
+  confirmGroup.style.display = isRegister ? 'block' : 'none';
+  passwordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
+  submitBtn.textContent = isRegister ? '註冊並前往餵食中心' : '登入帳號';
+  headingEl.textContent = isRegister ? '註冊飼養員帳號' : '登入飼養員帳號';
+  subtitleEl.textContent = isRegister
+    ? '註冊時填寫的顯示暱稱會與帳號綁定，餵食紀錄將自動使用此暱稱。'
+    : '登入後即可餵食與摸摸 Avia；還沒帳號的話請點上方「註冊」。';
+  statusEl.textContent = '';
+
+  const nextUrl = `${window.location.pathname}?mode=${mode}`;
+  window.history.replaceState(null, '', nextUrl);
+}
+
+function showLoggedIn(user) {
+  alreadyLoggedInEl.classList.add('show');
+  formBoxEl.style.display = 'none';
+  headingEl.textContent = '你已登入飼養員帳號';
+  subtitleEl.textContent = '現在可以直接回到首頁餵食與摸摸 Avia。';
+  loggedInSummaryEl.textContent = `👤 帳號：@${user.username}　｜　綁定暱稱：${user.nickname}`;
+}
+
+function showForm() {
+  alreadyLoggedInEl.classList.remove('show');
+  formBoxEl.style.display = 'block';
+  setMode(mode);
+}
+
+async function handleSubmit() {
+  if (submitBtn.disabled) return;
+  statusEl.textContent = '';
+
+  const username = usernameInput.value.trim();
+  const password = passwordInput.value;
+
+  if (mode === 'register') {
+    const nickname = nicknameInput.value.trim();
+    if (!nickname) {
+      statusEl.textContent = '請輸入顯示暱稱（1–20 字）';
+      nicknameInput.focus();
+      return;
+    }
+    if (password !== confirmInput.value) {
+      statusEl.textContent = '兩次輸入的密碼不一致';
+      confirmInput.focus();
+      return;
+    }
+  }
+
+  submitBtn.disabled = true;
+  statusEl.textContent = mode === 'register' ? '註冊中…' : '登入中…';
+
+  try {
+    if (mode === 'register') {
+      await registerUser({
+        username,
+        nickname: nicknameInput.value.trim(),
+        password,
+      });
+    } else {
+      await loginUser({ username, password });
+    }
+    window.location.href = '../';
+  } catch (err) {
+    statusEl.textContent = err.message || '操作失敗，請稍後再試';
+    submitBtn.disabled = false;
+  }
+}
+
+tabLogin.addEventListener('click', () => setMode('login'));
+tabRegister.addEventListener('click', () => setMode('register'));
+submitBtn.addEventListener('click', handleSubmit);
+
+for (const input of [usernameInput, nicknameInput, passwordInput, confirmInput]) {
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') handleSubmit();
+  });
+}
+
+logoutBtn.addEventListener('click', async () => {
+  logoutBtn.disabled = true;
+  try {
+    await logoutUser();
+    showForm();
+  } catch (err) {
+    statusEl.textContent = err.message || '登出失敗';
+  } finally {
+    logoutBtn.disabled = false;
+  }
+});
+
+setMode(initialMode);
+
+fetchCurrentUser()
+  .then((data) => {
+    if (data.authenticated && data.user) {
+      showLoggedIn(data.user);
+    }
+  })
+  .catch(() => {
+    // Stay on form view if session check fails
+  });
