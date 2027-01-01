@@ -41,7 +41,10 @@ export function initPetAction({ quotaBanner, affectionCard }) {
     }
 
     if (!avail.canPet) {
-      if (avail.reason === 'pet_cooldown') {
+      if (avail.reason === 'user_banned') {
+        const reasonText = avail.ban?.reason || '不當提醒或留言';
+        showToast(`🚫 帳號已被暫停互動（理由：${reasonText}）`, 3600);
+      } else if (avail.reason === 'pet_cooldown') {
         showToast(`💗 好舒服～（計次冷卻中 ${avail.countdown}）`);
       } else {
         showToast('💗 好舒服～（今日 20 次摸摸額度已滿）');

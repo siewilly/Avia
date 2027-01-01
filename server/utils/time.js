@@ -40,3 +40,9 @@ export function getActiveMeal(epochMs = Date.now()) {
   const hourFloat = hour + minute / 60;
   return MEALS.find((meal) => hourFloat >= meal.start && hourFloat < meal.end) || null;
 }
+
+export function formatTaipeiDateTime(epochMs) {
+  if (typeof epochMs !== 'number' || !Number.isFinite(epochMs)) return '';
+  const { year, month, day, hour, minute } = getTaipeiParts(epochMs);
+  return `${year}-${month}-${day} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}

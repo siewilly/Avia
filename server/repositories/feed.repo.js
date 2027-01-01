@@ -323,7 +323,13 @@ export function getAdminFeedHistory(
     .prepare(`
       SELECT
         fe.id,
+        fe.user_id AS userId,
         u.username,
+        u.is_admin AS isAdmin,
+        COALESCE(u.banned_until, 0) AS bannedUntil,
+        COALESCE(u.ban_reason, '') AS banReason,
+        COALESCE(u.ban_count, 0) AS banCount,
+        COALESCE(u.is_permanently_banned, 0) AS isPermanentlyBanned,
         fe.nickname,
         fe.food,
         fe.message,
@@ -345,7 +351,13 @@ export function getAdminFeedHistory(
     const levelInfo = resolveLevelInfo(row.totalPoints);
     return {
       id: row.id,
+      userId: row.userId,
       username: row.username,
+      isAdmin: Boolean(row.isAdmin),
+      bannedUntil: Number(row.bannedUntil || 0),
+      banReason: row.banReason || '',
+      banCount: Number(row.banCount || 0),
+      isPermanentlyBanned: Boolean(row.isPermanentlyBanned),
       nickname: row.nickname,
       food: row.food,
       message: row.message,

@@ -14,8 +14,10 @@ import { createEventsRoutes } from './routes/events.routes.js';
 import { createFeedRoutes } from './routes/feed.routes.js';
 import { createHealthRoutes } from './routes/health.routes.js';
 import { createIntegrationRoutes } from './routes/integration.routes.js';
+import { createModerationRoutes } from './routes/moderation.routes.js';
 import { createPetRoutes } from './routes/pet.routes.js';
 import { createPreviewRoutes } from './routes/preview.routes.js';
+import { createPushRoutes } from './routes/push.routes.js';
 import { createUserAuthRoutes } from './routes/user-auth.routes.js';
 import { createReminderScheduler } from './services/reminder-scheduler.js';
 
@@ -78,10 +80,11 @@ export function createApp({
       secret,
       eventBus,
       integrations,
-      vapid,
       reminderScheduler,
       nowFn,
     }),
+    ...createModerationRoutes({ db, config, eventBus, nowFn }),
+    ...createPushRoutes({ db, config, vapid, reminderScheduler, nowFn }),
     ...createEventsRoutes({ eventBus }),
     ...(config.INTEGRATION_API_KEY
       ? createIntegrationRoutes({ db, config, eventBus, integrations, nowFn })

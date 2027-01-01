@@ -1,5 +1,6 @@
 import { getClientIp, isSecureRequest, readJsonBody } from '../http/request.js';
 import { sendJson } from '../http/response.js';
+import { PERMANENT_BAN_MESSAGE } from '../repositories/moderation.repo.js';
 import {
   clearFailedLogins,
   countRecentFailedLogins,
@@ -95,6 +96,16 @@ export function createUserAuthRoutes({ db, config, secret, nowFn }) {
       if (!account || !verifyPassword(password, account.passwordHash)) {
         recordFailedLogin(db, { ipHash, username, now });
         sendJson(res, 401, { error: '帳號或密碼錯誤', code: 'INVALID_CREDENTIALS' });
+        return;
+      }
+
+      if (account.isPermanentlyBanned) {
+        sendJson(res, 403, {
+          error: PERMANENT_BAN_MESSAGE,
+          code: 'ACCOUNT_PERMANENTLY_BANNED',
+          banReason: account.banReason || '',
+          banCount: Number(account.banCount || 3),
+        });
         return;
       }
 

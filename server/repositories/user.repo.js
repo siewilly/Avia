@@ -17,16 +17,48 @@ function createHttpError(status, code, message) {
   return err;
 }
 
+export function findUserById(db, userId) {
+  const id = Number(userId);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const row = db
+    .prepare(`
+      SELECT id, username, nickname, password_hash AS passwordHash, is_admin AS isAdmin,
+             COALESCE(banned_until, 0) AS bannedUntil, COALESCE(ban_reason, '') AS banReason,
+             COALESCE(ban_count, 0) AS banCount, COALESCE(is_permanently_banned, 0) AS isPermanentlyBanned,
+             created_at AS createdAt
+      FROM users
+      WHERE id = ?
+    `)
+    .get(id);
+  if (!row) return null;
+  return {
+    ...row,
+    isAdmin: Boolean(row.isAdmin),
+    bannedUntil: Number(row.bannedUntil || 0),
+    banCount: Number(row.banCount || 0),
+    isPermanentlyBanned: Boolean(row.isPermanentlyBanned),
+  };
+}
+
 export function findUserByUsername(db, username) {
   const row = db
     .prepare(`
-      SELECT id, username, nickname, password_hash AS passwordHash, is_admin AS isAdmin, created_at AS createdAt
+      SELECT id, username, nickname, password_hash AS passwordHash, is_admin AS isAdmin,
+             COALESCE(banned_until, 0) AS bannedUntil, COALESCE(ban_reason, '') AS banReason,
+             COALESCE(ban_count, 0) AS banCount, COALESCE(is_permanently_banned, 0) AS isPermanentlyBanned,
+             created_at AS createdAt
       FROM users
       WHERE username = ?
     `)
     .get(String(username ?? '').trim());
   if (!row) return null;
-  return { ...row, isAdmin: Boolean(row.isAdmin) };
+  return {
+    ...row,
+    isAdmin: Boolean(row.isAdmin),
+    bannedUntil: Number(row.bannedUntil || 0),
+    banCount: Number(row.banCount || 0),
+    isPermanentlyBanned: Boolean(row.isPermanentlyBanned),
+  };
 }
 
 export function registerUser(
@@ -161,7 +193,10 @@ export function findSessionUser(db, rawToken, now = Date.now()) {
   const tokenHash = sha256(rawToken);
   const row = db
     .prepare(`
-      SELECT u.id, u.username, u.nickname, u.is_admin AS isAdmin, s.expires_at AS expiresAt
+      SELECT u.id, u.username, u.nickname, u.is_admin AS isAdmin,
+             COALESCE(u.banned_until, 0) AS bannedUntil, COALESCE(u.ban_reason, '') AS banReason,
+             COALESCE(u.ban_count, 0) AS banCount, COALESCE(u.is_permanently_banned, 0) AS isPermanentlyBanned,
+             s.expires_at AS expiresAt
       FROM user_sessions s
       JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ?
@@ -169,11 +204,22 @@ export function findSessionUser(db, rawToken, now = Date.now()) {
     .get(tokenHash);
 
   if (!row) return null;
-  if (row.expiresAt <= now) {
+  if (row.expiresAt <= now || Boolean(row.isPermanentlyBanned)) {
     db.prepare('DELETE FROM user_sessions WHERE token_hash = ?').run(tokenHash);
     return null;
   }
-  return { id: row.id, username: row.username, nickname: row.nickname, isAdmin: Boolean(row.isAdmin) };
+  const bannedUntil = Number(row.bannedUntil || 0);
+  return {
+    id: row.id,
+    username: row.username,
+    nickname: row.nickname,
+    isAdmin: Boolean(row.isAdmin),
+    bannedUntil,
+    banReason: row.banReason || '',
+    banCount: Number(row.banCount || 0),
+    isPermanentlyBanned: false,
+    isBanned: bannedUntil > now,
+  };
 }
 
 export function deleteUserSession(db, rawToken) {

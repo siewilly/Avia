@@ -26,6 +26,13 @@ export function createAffectionCard() {
     const progressLabel = status.isMaxLevel
       ? `${total} 點（已達最高等級 👑）`
       : `${total} / ${status.nextLevelPoints} 點`;
+    const isNegative = total < 0 && !status.isMaxLevel;
+    const pointsClass = isNegative ? 'affection-points negative' : 'affection-points';
+    const nextLabel = status.isMaxLevel
+      ? '永久羈絆'
+      : isNegative
+        ? `下一級：${escapeHtml(status.nextLevelTitle || '')}（還差 ${status.nextLevelPoints - total} 點）`
+        : `下一級：${escapeHtml(status.nextLevelTitle || '')}`;
     const streakLabel = streak > 0 ? ` · 連續 ${streak} 天 🔥` : '';
     const capLabel = status.dailyCapReached
       ? `今日好感度已滿 ${daily}/${dailyMax}`
@@ -34,14 +41,14 @@ export function createAffectionCard() {
     container.innerHTML = `
       <div class="affection-meta">
         <span class="affection-title">${icon} Lv.${level} ${title}${streakLabel}</span>
-        <span>${progressLabel}</span>
+        <span class="${pointsClass}">${progressLabel}</span>
       </div>
       <div class="affection-bar">
         <div class="affection-fill" style="width:${pct}%"></div>
       </div>
       <div class="affection-sub">
         <span>${capLabel}</span>
-        <span>${status.isMaxLevel ? '永久羈絆' : `下一級：${escapeHtml(status.nextLevelTitle || '')}`}</span>
+        <span>${nextLabel}</span>
       </div>
     `;
   }

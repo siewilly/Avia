@@ -25,8 +25,24 @@ const confirmGroup = $('registerConfirmGroup');
 const confirmInput = $('authPasswordConfirm');
 const submitBtn = $('authSubmitBtn');
 const statusEl = $('authStatus');
+const permBanBox = $('authPermBanBox');
+const permBanDetail = $('authPermBanDetail');
 
 let mode = initialMode;
+
+function hidePermBanBox() {
+  if (permBanBox) permBanBox.style.display = 'none';
+}
+
+function showPermBanBox(reason = '') {
+  if (!permBanBox) return;
+  if (permBanDetail) {
+    permBanDetail.textContent = reason
+      ? `最後一次封禁理由：${reason}（此帳號已累計 3 次違規，已被永久封禁且無法登入。）`
+      : '此帳號已累計 3 次違規，已被永久封禁且無法登入。';
+  }
+  permBanBox.style.display = 'block';
+}
 
 function setMode(nextMode) {
   mode = nextMode === 'register' ? 'register' : 'login';
@@ -43,6 +59,7 @@ function setMode(nextMode) {
     ? '註冊時填寫的顯示暱稱會與帳號綁定，餵食紀錄將自動使用此暱稱。'
     : '登入後即可餵食與摸摸 Avia；還沒帳號的話請點上方「註冊」。';
   statusEl.textContent = '';
+  hidePermBanBox();
 
   const nextUrl = `${window.location.pathname}?mode=${mode}`;
   window.history.replaceState(null, '', nextUrl);
@@ -65,6 +82,7 @@ function showForm() {
 async function handleSubmit() {
   if (submitBtn.disabled) return;
   statusEl.textContent = '';
+  hidePermBanBox();
 
   const username = usernameInput.value.trim();
   const password = passwordInput.value;
@@ -99,7 +117,12 @@ async function handleSubmit() {
       window.location.href = res?.user?.isAdmin ? '../avia/' : '../';
     }
   } catch (err) {
-    statusEl.textContent = err.message || '操作失敗，請稍後再試';
+    if (err.code === 'ACCOUNT_PERMANENTLY_BANNED') {
+      showPermBanBox(err.banReason || '');
+      statusEl.textContent = '';
+    } else {
+      statusEl.textContent = err.message || '操作失敗，請稍後再試';
+    }
     submitBtn.disabled = false;
   }
 }

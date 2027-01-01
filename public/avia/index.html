@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="../css/components.css">
   <link rel="stylesheet" href="../css/auth.css">
   <link rel="stylesheet" href="../css/avia-mobile.css">
+  <link rel="stylesheet" href="../css/avia-moderation-guide.css">
 </head>
 <body class="avia-body">
   <header class="avia-topbar">
@@ -87,7 +88,9 @@
         <button class="avia-tab-btn active" type="button" data-avia-tab="actions">🍚 回報與廣播</button>
         <button class="avia-tab-btn" type="button" data-avia-tab="affection">🏆 好感度</button>
         <button class="avia-tab-btn" type="button" data-avia-tab="history">📜 餵食紀錄</button>
+        <button class="avia-tab-btn" type="button" data-avia-tab="bans" id="aviaBansTabBtn">🚫 封禁名單</button>
         <button class="avia-tab-btn" type="button" data-avia-tab="settings">🔔 通知設定</button>
+        <button class="avia-tab-btn" type="button" data-avia-tab="guide">📖 新手教學</button>
       </nav>
 
       <!-- 分頁 1：回報與廣播 -->
@@ -179,7 +182,27 @@
         </section>
       </div>
 
-      <!-- 分頁 4：通知與偏好設定 -->
+      <!-- 分頁 4：封禁名單 -->
+      <div class="avia-tab-pane" data-avia-pane="bans">
+        <section class="panel avia-card">
+          <div class="avia-card-head">
+            <h2>🚫 封禁名單</h2>
+            <span class="tiny" id="aviaBanListSummary"></span>
+          </div>
+          <div class="avia-guide-callout blush" style="margin-top:0;margin-bottom:12px">
+            <b>封禁與三振規則：</b>第 1–2 次封禁暫停互動 1–3 天並扣 100 點好感度；累計 <b>第 3 次違規將直接永久封禁（禁止登入）</b>，登入頁會顯示「因為你多次違反規定，所以我們決定封禁你」。<br>
+            點擊下方 <b>「🔓 移出封禁名單」</b> 即可立即解除封禁（解除永久封禁時會一併將違規次數歸零，讓對方重新登入）。
+          </div>
+          <div class="avia-affection-toolbar" style="justify-content:flex-end">
+            <button class="secondary avia-compact-btn" id="aviaBanListRefreshBtn" type="button">🔄 重新整理名單</button>
+          </div>
+          <div class="avia-feed-list" id="aviaBanList">
+            <div class="tiny">載入中…</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 分頁 5：通知與偏好設定 -->
       <div class="avia-tab-pane" data-avia-pane="settings">
         <div class="avia-two-col">
           <section class="panel avia-card">
@@ -240,8 +263,233 @@
           </section>
         </div>
       </div>
+
+      <!-- 分頁 5：新手教學（小白友善完整版） -->
+      <div class="avia-tab-pane" data-avia-pane="guide">
+        <div class="avia-guide-stack">
+          <!-- 歡迎與 30 秒總覽 -->
+          <section class="panel avia-card avia-guide-intro">
+            <div class="avia-card-head">
+              <h2>📖 歡迎來到 Avia 管理控制台！30 秒看懂怎麼用</h2>
+              <span class="avia-badge-soft">新手小白也能秒上手</span>
+            </div>
+            <p class="tiny avia-card-desc">
+              這個頁面是專門留給 <b>Avia 本人（管理員）</b> 的小工具。不用記任何指令，也不會搞壞觀眾的東西，照著下面步驟點一點就會囉！
+            </p>
+            <div class="avia-guide-mini-grid">
+              <div class="avia-guide-mini-item">
+                <strong>🍚 回報與廣播</strong>
+                <span>吃飯時按一鍵告訴大家、或單純發一句話廣播。</span>
+              </div>
+              <div class="avia-guide-mini-item">
+                <strong>🏆 好感度</strong>
+                <span>看排行榜 Top 10、查每位觀眾點數、處理搗蛋帳號。</span>
+              </div>
+              <div class="avia-guide-mini-item">
+                <strong>📜 餵食紀錄</strong>
+                <span>看誰餵了什麼、留了什麼話（20 字內），可篩選留言。</span>
+              </div>
+              <div class="avia-guide-mini-item">
+                <strong>🔔 通知設定</strong>
+                <span>打開手機／電腦推播、設定勿擾模式與提醒間隔。</span>
+              </div>
+            </div>
+            <div class="avia-guide-callout mint">
+              💡 <b>小撇步</b>：想看最新資料時，隨時點右上角的 <b>「🔄 重新整理」</b> 按鈕就好（手機版尤其好用，不用整個網頁重開）。
+            </div>
+          </section>
+
+          <!-- 步驟 1：推播通知 -->
+          <section class="panel avia-card avia-guide-step">
+            <div class="avia-guide-step-head">
+              <span class="avia-step-num">1</span>
+              <div>
+                <h2>先讓手機／電腦收得到吃飯提醒</h2>
+                <div class="tiny">第一次使用做一次就好，之後就會自動通知你！</div>
+              </div>
+            </div>
+            <div class="avia-guide-callout blush">
+              <b>🍎 如果你用的是 iPhone / iPad（超重要，照這 4 步做！）</b>
+              <ol class="avia-guide-list">
+                <li>一定要用內建的 <b>Safari 瀏覽器</b> 打開這個網站（LINE / Discord 內建視窗沒辦法開通知喔）。</li>
+                <li>點螢幕最下面的 <b>「分享」圖示</b>（一個正方形加上向上箭頭 <code>↑</code>）。</li>
+                <li>往下滑找到並點選 <b>「加入主畫面」</b> → 按右上角 <b>「新增」</b>。</li>
+                <li>回到手機桌面，<b>點那個「Avia 回報」新圖示打開</b> → 登入後到 <b>「🔔 通知設定」</b> 點 <b>「開啟手機推播」</b> 並按「允許」。</li>
+              </ol>
+            </div>
+            <div class="avia-guide-callout">
+              <b>🤖 Android 手機 / Windows / Mac 電腦</b>
+              <ol class="avia-guide-list">
+                <li>用 Chrome / Edge 等瀏覽器打開並登入這個頁面。</li>
+                <li>到 <b>「🔔 通知設定」</b> 分頁，點 <b>「開啟手機推播」</b> → 在彈窗按 <b>「允許」</b>。</li>
+                <li>最後點一下 <b>「發送測試通知」</b>，有看到通知跳出來就代表大功告成啦 🎉</li>
+              </ol>
+            </div>
+            <div class="avia-guide-jump-row">
+              <button class="avia-chip" type="button" data-jump-tab="settings">👉 前往通知設定</button>
+            </div>
+          </section>
+
+          <!-- 步驟 2：一鍵回報吃飯 -->
+          <section class="panel avia-card avia-guide-step">
+            <div class="avia-guide-step-head">
+              <span class="avia-step-num">2</span>
+              <div>
+                <h2>吃飯時按一下，告訴大家「我去吃飯囉！」</h2>
+                <div class="tiny">按下去後會同步通知所有觀眾網頁和桌寵，而且提醒會自動停下來</div>
+              </div>
+            </div>
+            <ol class="avia-guide-list">
+              <li>切到 <b>「🍚 回報與廣播」</b> 分頁，找到左邊的 <b>「一鍵回報吃飯」</b> 卡片。</li>
+              <li>想附一句話的話，直接點上面的小按鈕（例如 <code>正在吃飯 🍽️</code>、<code>吃飽啦 💗</code>），或自己打字（最多 60 字，不填也可以）。</li>
+              <li>按對應的那一餐：<b>「我吃早餐了！」</b> / <b>「我吃午餐了！」</b> / <b>「我吃晚餐了！」</b>。</li>
+              <li>按鈕變成綠色 <b>「✓ 已回報」</b> 就成功了！這一餐之後<b>不會再繼續跳提醒或觀眾餵食推播</b>，可以安心吃飯。</li>
+            </ol>
+            <div class="avia-guide-callout amber">
+              🧪 <b>想重新測試提醒？</b> 點下面灰色的 <b>「🔄 重設今日用餐確認」</b>，就會把今天已打勾的用餐紀錄清空，提醒就能再測一次（平常不用按）。
+            </div>
+            <div class="avia-guide-jump-row">
+              <button class="avia-chip" type="button" data-jump-tab="actions">👉 前往回報與廣播</button>
+            </div>
+          </section>
+
+          <!-- 步驟 3：單純廣播說話 -->
+          <section class="panel avia-card avia-guide-step">
+            <div class="avia-guide-step-head">
+              <span class="avia-step-num">3</span>
+              <div>
+                <h2>只是想跟所有飼養員說句話？用「廣播」</h2>
+                <div class="tiny">不會影響今天早餐／午餐／晚餐有沒有回報過</div>
+              </div>
+            </div>
+            <ol class="avia-guide-list">
+              <li>在 <b>「🍚 回報與廣播」</b> 分頁裡找到 <b>「📣 廣播給所有飼養員」</b>。</li>
+              <li>輸入想說的話（最多 120 字，例如「今天會晚一點開台喔～」或「記得多喝水 💧」）。</li>
+              <li>按 <b>「📣 發送廣播」</b>，所有開著網頁、訂閱推播和開著桌寵的觀眾都會立刻收到！</li>
+            </ol>
+            <div class="avia-guide-jump-row">
+              <button class="avia-chip" type="button" data-jump-tab="actions">👉 前往回報與廣播</button>
+            </div>
+          </section>
+
+          <!-- 步驟 4：勿擾與提醒頻率 -->
+          <section class="panel avia-card avia-guide-step">
+            <div class="avia-guide-step-head">
+              <span class="avia-step-num">4</span>
+              <div>
+                <h2>忙線、睡覺或開台不想被吵？調整勿擾與間隔</h2>
+                <div class="tiny">每個開關點了就會自動儲存，不用再找「儲存」按鈕</div>
+              </div>
+            </div>
+            <ul class="avia-guide-list">
+              <li><b>勿擾模式</b>：打開後所有提醒都會暫停；忙完記得再關回來喔。</li>
+              <li><b>觀眾餵食立即推播</b>：打開時，只要該餐還沒按確認，有人餵食就會馬上通知你（每 60 秒最多推一次，不會被洗版）；按完吃飯確認後會自動安靜下來。</li>
+              <li><b>彙整提醒間隔</b>：可以選 <code>每 15 / 30 / 60 分鐘</code>，還沒吃飯時系統會每隔這段時間溫柔提醒你一次。</li>
+            </ul>
+            <div class="avia-guide-jump-row">
+              <button class="avia-chip" type="button" data-jump-tab="settings">👉 前往通知設定</button>
+            </div>
+          </section>
+
+          <!-- 步驟 5：好感度、歷史留言與封禁 -->
+          <section class="panel avia-card avia-guide-step">
+            <div class="avia-guide-step-head">
+              <span class="avia-step-num">5</span>
+              <div>
+                <h2>查看好感度、餵食留言，以及封禁搗蛋觀眾</h2>
+                <div class="tiny">平常看看誰最常來提醒你，遇到亂講話的人也能馬上處理</div>
+              </div>
+            </div>
+            <ul class="avia-guide-list">
+              <li><b>🏆 好感度</b>：左邊是 <b>排行榜 Top 10</b>（金銀銅牌），右邊列出<b>所有已註冊帳號</b>（包含 0 分跟負分的），可以打暱稱或帳號搜尋。</li>
+              <li><b>📜 餵食紀錄</b>：可以看到每筆餵食的時間、食物跟觀眾留言（限制 20 字內）。勾選 <b>「只看有留言的餵食」</b> 就能一次看完大家寫的話！</li>
+              <li><b>🚫 封禁與扣分</b>：如果有人亂按提醒或留不當的話，點他旁邊的 <b>「🚫 封禁」</b> → 選 <b>1 / 2 / 3 天</b>（可填<b>封禁理由</b>，對方畫面上會直接看到！）→ 確認後他這段期間就<b>不能餵食和摸摸</b>，還會立刻<b>扣 100 點好感度（可扣到負數）</b>，並暫時從公開排行榜移除。</li>
+              <li><b>⛔ 三振永久封禁</b>：同一個帳號只要累計被封禁滿 <b>3 次</b>，就會直接變成<b>永久封禁、立刻登出並禁止再登入</b>，頁面上會顯示「因為你多次違反規定，所以我們決定封禁你」。</li>
+              <li><b>🔓 移出封禁名單</b>：想提早原諒對方或不小心按錯，只要切到 <b>「🚫 封禁名單」</b> 分頁（或在好感度列表）按 <b>「🔓 移出封禁名單」</b> 就能馬上解除！（暫時封禁解除後會保留違規次數；永久封禁解除後會歸零讓他重新登入，但原本扣掉的點數不會自動補回。）</li>
+            </ul>
+            <div class="avia-guide-jump-row">
+              <button class="avia-chip" type="button" data-jump-tab="affection">👉 前往好感度</button>
+              <button class="avia-chip" type="button" data-jump-tab="history">👉 前往餵食紀錄</button>
+              <button class="avia-chip" type="button" data-jump-tab="bans">👉 前往封禁名單</button>
+            </div>
+          </section>
+
+          <!-- 步驟 6：電腦桌寵（Avia 主播端） -->
+          <section class="panel avia-card avia-guide-step">
+            <div class="avia-guide-step-head">
+              <span class="avia-step-num">6</span>
+              <div>
+                <h2>想在電腦桌面直接收提醒？用「桌寵主播端」</h2>
+                <div class="tiny">不用下載整個網站程式碼，只要下載 <code>desktop/</code> 資料夾就能跑！</div>
+              </div>
+            </div>
+            <ol class="avia-guide-list">
+              <li>只需要下載專案裡的 <b><code>desktop/</code></b> 資料夾（裡面已經包好所有圖片和音效，需要電腦有裝 Node.js）。</li>
+              <li>在 <code>desktop</code> 資料夾裡執行 <code>npm install</code>，再執行 <code>npm start</code> 啟動（如果是 Ubuntu 24.04+ 遇到 sandbox 錯誤，改用 <code>npm run start:nosandbox</code>）。</li>
+              <li>對著桌寵<b>按右鍵 → 設定</b>（或點右上角 <code>⚙</code>），把<b>伺服器網址</b>填成網站網址，並把模式切成 <b>「Avia 主播端」</b>（系統會自動記住）。</li>
+              <li>點桌寵右上角的 <b>「🍚 回覆」</b> 登入你的管理員帳號，之後只要觀眾餵食（尚未確認吃過）或用餐時間到，桌寵就會直接冒氣泡＋跳電腦通知！也能直接在桌寵裡一鍵回覆大家。</li>
+            </ol>
+            <div class="avia-guide-callout mint">
+              💡 <b>小提醒</b>：桌寵左鍵可以拖到螢幕任何角落，也可以從電腦右下角的系統匣小圖示設定「隱藏」或「點擊穿透」，完全不會擋到打遊戲或看畫面！
+            </div>
+          </section>
+
+          <!-- 常見問題 FAQ -->
+          <section class="panel avia-card">
+            <div class="avia-card-head">
+              <h2>❓ 新手常見問題（點一下展開）</h2>
+              <span class="avia-badge-soft">Q &amp; A</span>
+            </div>
+            <div class="avia-faq-list">
+              <details class="avia-faq-item">
+                <summary>iPhone 的「開啟手機推播」按鈕灰灰的不能按？</summary>
+                <p>這是蘋果 iOS 的規定喔！必須先用 <b>Safari</b> 按「分享 → 加入主畫面」，再<b>從桌面上的「Avia 回報」圖示打開</b>，按鈕就會亮起來了。如果還是不行，請確認 iPhone 版本是否有更新到 iOS 16.4 以上，並在手機「設定 → 通知」確認沒有把該圖示關掉。</p>
+              </details>
+              <details class="avia-faq-item">
+                <summary>變成手機桌面圖示（PWA）後，怎麼重新整理最新資料？</summary>
+                <p>直接點這個頁面最右上角的 <b>「🔄 重新整理」</b> 按鈕就會把最新資料抓回來！如果想要整個網頁介面重新載入（例如網站剛更新功能），只要把該 App 從手機多工列上滑關掉再重開一次就好。</p>
+              </details>
+              <details class="avia-faq-item">
+                <summary>為什麼我按完「我吃早餐了！」之後，觀眾餵食就不再跳通知？</summary>
+                <p>這是故意設計來保護你安心吃飯的喔！只要該餐已經回報吃過，這一餐就不會再跳定時提醒和觀眾餵食推播；下一餐時間到了就會自動恢復通知。如果只是想測試，可以按 <b>「🔄 重設今日用餐確認」</b>。</p>
+              </details>
+              <details class="avia-faq-item">
+                <summary>觀眾被封禁扣 100 點變成負數怎麼辦？三振與解封怎麼算？</summary>
+                <p>好感度允許變成負數（例如原本 20 點被扣 100 點會顯示紅色的 <code>-80 pt</code>），封禁期間他無法餵食與摸摸、畫面上會看到你填的<b>封禁理由</b>，也不會出現在公開排行榜。累計被封禁 <b>3 次</b> 就會永久封禁並禁止登入（顯示「因為你多次違反規定，所以我們決定封禁你」）。在 <b>「🚫 封禁名單」</b> 按 <b>「🔓 移出封禁名單」</b> 可隨時解除封禁：原本扣掉的分數不會補回，暫時封禁解除會保留違規次數，永久封禁解除會重置次數讓對方重新登入。</p>
+              </details>
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
   </main>
+
+  <!-- 封禁使用者確認視窗 -->
+  <div class="avia-modal-backdrop hidden" id="aviaBanModal" role="dialog" aria-modal="true" aria-labelledby="banModalTitle">
+    <div class="avia-modal">
+      <h3 id="banModalTitle">🚫 封禁使用者並扣除好感度</h3>
+      <div class="avia-modal-target" id="banTargetLabel"></div>
+      <div class="avia-modal-strike" id="banStrikeInfo"></div>
+      <div class="avia-modal-warn" id="banModalWarn">
+        封禁期間該帳號將無法餵食與摸摸，並立即<b>扣除 100 點好感度（可為負數）</b>。
+      </div>
+      <div id="banDaysGroup">
+        <label class="avia-label">封禁天數（1–3 天）</label>
+        <div class="avia-ban-days-row">
+          <button class="avia-day-btn selected" type="button" data-ban-days="1">1 天</button>
+          <button class="avia-day-btn" type="button" data-ban-days="2">2 天</button>
+          <button class="avia-day-btn" type="button" data-ban-days="3">3 天</button>
+        </div>
+      </div>
+      <label class="avia-label" for="banReasonInput">封禁理由（會顯示給對方看，選填，最多 60 字）</label>
+      <input class="field" id="banReasonInput" maxlength="60" placeholder="例如：亂發不當提醒或惡意留言">
+      <div class="status" id="banModalStatus"></div>
+      <div class="avia-modal-actions">
+        <button class="secondary" id="banCancelBtn" type="button">取消</button>
+        <button class="avia-danger-btn" id="banConfirmBtn" type="button">確認封禁並扣 100 點</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="js/main.js"></script>
 </body>

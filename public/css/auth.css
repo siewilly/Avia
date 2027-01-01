@@ -152,6 +152,44 @@ button.auth-tab.active {
   margin-top: 4px;
 }
 
+.user-ban-notice {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff1f0;
+  border: 1.5px solid #f5b5b2;
+  color: #9e2a2b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.user-ban-notice strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.perm-ban-box {
+  margin: 12px 0 16px;
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #fff0f0, #ffe3e3);
+  border: 2px solid #e03131;
+  color: #8a1c1c;
+  line-height: 1.6;
+}
+
+.perm-ban-title {
+  font-size: 15px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+
+.perm-ban-detail {
+  font-size: 12px;
+  color: #a61e1e;
+}
+
 @media (max-width: 700px) {
   header {
     gap: 10px;

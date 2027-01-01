@@ -23,9 +23,9 @@ export function getDailyFavoriteFoodId(dayKey) {
 }
 
 export function resolveLevelInfo(totalPoints = 0) {
-  const points = Math.max(0, Math.floor(Number(totalPoints) || 0));
+  const points = Number(totalPoints) || 0;
   let current = AFFECTION_LEVELS[0];
-  let next = null;
+  let next = AFFECTION_LEVELS[1] || null;
 
   for (let i = 0; i < AFFECTION_LEVELS.length; i += 1) {
     if (points >= AFFECTION_LEVELS[i].minPoints) {
@@ -305,7 +305,7 @@ export function getAffectionLeaderboard(db, limit = AFFECTION_RULES.LEADERBOARD_
   });
 }
 
-export function getAllUsersAffection(db, dayKey) {
+export function getAllUsersAffection(db, dayKey, now = Date.now()) {
   const prevDayKey = getPreviousDayKey(dayKey);
   const rows = db
     .prepare(`
@@ -314,6 +314,10 @@ export function getAllUsersAffection(db, dayKey) {
         u.username,
         u.nickname,
         u.is_admin AS isAdmin,
+        COALESCE(u.banned_until, 0) AS bannedUntil,
+        COALESCE(u.ban_reason, '') AS banReason,
+        COALESCE(u.ban_count, 0) AS banCount,
+        COALESCE(u.is_permanently_banned, 0) AS isPermanentlyBanned,
         COALESCE(ua.total_points, 0) AS totalPoints,
         COALESCE(ua.streak_days, 0) AS streakDays,
         ua.last_feed_day AS lastFeedDay,
@@ -332,12 +336,19 @@ export function getAllUsersAffection(db, dayKey) {
     const isStreakActive = Boolean(
       row.lastFeedDay && (row.lastFeedDay === dayKey || row.lastFeedDay === prevDayKey)
     );
+    const bannedUntil = Number(row.bannedUntil || 0);
+    const isPermanentlyBanned = Boolean(row.isPermanentlyBanned);
     return {
       rank: index + 1,
       id: row.id,
       username: row.username,
       nickname: row.nickname,
       isAdmin: Boolean(row.isAdmin),
+      bannedUntil,
+      banReason: row.banReason || '',
+      banCount: Number(row.banCount || 0),
+      isPermanentlyBanned,
+      isBanned: isPermanentlyBanned || bannedUntil > now,
       totalPoints: Number(row.totalPoints || 0),
       dailyPoints: sameDay ? Number(row.dailyPoints || 0) : 0,
       streakDays: isStreakActive ? Number(row.streakDays || 0) : 0,

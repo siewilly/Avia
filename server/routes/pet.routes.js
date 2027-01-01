@@ -5,6 +5,7 @@ import { getAffectionLeaderboard } from '../repositories/affection.repo.js';
 import { recordPetWithQuota } from '../repositories/pet.repo.js';
 import { hashIp } from '../security/crypto.js';
 import { getAuthenticatedUser } from '../security/user-session.js';
+import { formatTaipeiDateTime } from '../utils/time.js';
 
 export function createPetRoutes({ db, config, secret, eventBus, integrations, nowFn }) {
   return {
@@ -19,6 +20,18 @@ export function createPetRoutes({ db, config, secret, eventBus, integrations, no
         sendJson(res, 401, {
           error: '請先註冊或登入帳號再摸摸 Avia',
           code: 'AUTH_REQUIRED',
+        });
+        return;
+      }
+      if (user.isBanned) {
+        const banCount = Number(user.banCount || 0);
+        const reason = user.banReason || '不當提醒或留言';
+        sendJson(res, 403, {
+          error: `你的帳號已被管理員暫停互動至 ${formatTaipeiDateTime(user.bannedUntil)}（理由：${reason}，累計違規 ${banCount}/3 次）`,
+          code: 'USER_BANNED',
+          bannedUntil: user.bannedUntil,
+          banReason: reason,
+          banCount,
         });
         return;
       }
